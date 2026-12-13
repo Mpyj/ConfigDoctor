@@ -60,7 +60,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
             OutlinedTextField(
                 value = target,
                 onValueChange = { target = it },
-                label = { Text("آدرس سایت یا آی‌پی") },
+                label = { Text("آدرس سایت یا آی‌پی (مثلاً google.com یا 1.1.1.1)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
@@ -98,6 +98,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                     
                     scope.launch {
                         try {
+                            // ۱. حل دامنه
                             val ip = withContext(Dispatchers.IO) {
                                 try {
                                     val addresses = InetAddress.getAllByName(target)
@@ -111,7 +112,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                             if (ip != null) {
                                 val port = if (portText.isBlank()) 443 else portText.toIntOrNull() ?: 443
                                 
-                                // ۱. تست باز بودن پورت با Socket
+                                // ۲. تست باز بودن پورت با Socket
                                 val start = System.currentTimeMillis()
                                 val isPortOpen = withContext(Dispatchers.IO) {
                                     try {
@@ -127,7 +128,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                                 if (isPortOpen) {
                                     pingResult = System.currentTimeMillis() - start
                                     
-                                    // ۲. اگه پورت باز بود، وضعیت HTTP رو چک کن
+                                    // ۳. تست HTTP
                                     val scheme = if (port == 443) "https" else "http"
                                     val testUrl = "$scheme://$target"
                                     
@@ -150,7 +151,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                                     httpDesc = desc
                                 }
                             } else {
-                                errorText = "آدرس قابل حل نیست"
+                                errorText = "آدرس قابل حل نیست (DNS شکست خورد)"
                             }
                         } catch (e: Exception) {
                             errorText = "خطا: ${e.message}"
@@ -173,29 +174,30 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFD32F2F)), modifier = Modifier.fillMaxWidth()) {
                     Text(it, color = Color.White, modifier = Modifier.padding(12.dp))
                 }
+                Spacer(Modifier.height(16.dp))
             }
 
-            if (resolvedIp != null) {
-                ResultCard("آی‌پی حل‌شده", resolvedIp!!, Icons.Rounded.Public, Color(0xFF2196F3))
+            resolvedIp?.let {
+                ResultCard("آی‌پی حل‌شده", it, Icons.Rounded.Public, Color(0xFF2196F3))
                 Spacer(Modifier.height(8.dp))
             }
-            if (pingResult != null) {
-                ResultCard("تأخیر (TCP RTT)", "$pingResult ms", Icons.Rounded.Speed, Color(0xFF4CAF50))
+            pingResult?.let {
+                ResultCard("تأخیر (TCP RTT)", "$it ms", Icons.Rounded.Speed, Color(0xFF4CAF50))
                 Spacer(Modifier.height(8.dp))
             }
-            if (portResult != null) {
-                ResultCard("وضعیت پورت", if (portResult!!) "باز" else "بسته", Icons.Rounded.Lan, if (portResult!!) Color(0xFF4CAF50) else Color(0xFFF44336))
+            portResult?.let {
+                ResultCard("وضعیت پورت", if (it) "باز" else "بسته", Icons.Rounded.Lan, if (it) Color(0xFF4CAF50) else Color(0xFFF44336))
                 Spacer(Modifier.height(8.dp))
             }
-            if (httpCode != null) {
+            httpCode?.let { code ->
                 val statusColor = when {
-                    httpCode in 200..299 -> Color(0xFF4CAF50)
-                    httpCode in 300..399 -> Color(0xFF2196F3)
-                    httpCode in 400..499 -> Color(0xFFFFC107)
-                    httpCode >= 500 -> Color(0xFFF44336)
+                    code in 200..299 -> Color(0xFF4CAF50)
+                    code in 300..399 -> Color(0xFF2196F3)
+                    code in 400..499 -> Color(0xFFFFC107)
+                    code >= 500 -> Color(0xFFF44336)
                     else -> Color.Gray
                 }
-                ResultCard("کد HTTP", "${httpCode}", Icons.Rounded.Http, statusColor)
+                ResultCard("کد HTTP", "$code", Icons.Rounded.Http, statusColor)
                 Spacer(Modifier.height(8.dp))
                 Text(httpDesc ?: "", fontSize = 13.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
             }
@@ -203,7 +205,6 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
     }
 }
 
-// تابع توضیح وضعیت HTTP
 fun getHttpDescription(code: Int): String {
     return when {
         code in 200..299 -> "✅ موفق: سایت در دسترس است و به درخواست پاسخ داده است."
