@@ -139,7 +139,7 @@ object Diagnostician {
             if (serverType == ServerType.CLOUDFLARE) {
                 onProgress("کلودفلر تشخیص داده شد. مرحله ۱: تولید IPهای جدید...")
                 
-                // 🔴 هماهنگ‌سازی sni و host برای جلوگیری از خطای TLS
+                // 🔴 هماهنگ‌سازی sni و host
                 val safeHost = currentConfig.host ?: currentConfig.sni ?: "cdn.cloudflare.com"
                 val baseConfig = currentConfig.copy(sni = safeHost, host = safeHost)
                 

@@ -31,6 +31,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         
         setContent {
+            // متغیرها
             var themeMode by remember { mutableStateOf("AUTO") }
             var language by remember { mutableStateOf<String?>(null) }
             var showOnboarding by remember { mutableStateOf<Boolean?>(null) }
@@ -67,7 +68,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // ─── ۱. محاسبه تم (حتی قبل از لود کامل) ───
+            // محاسبه تم
             val isDarkTheme = when (themeMode) {
                 "DARK" -> true
                 "LIGHT" -> false
@@ -77,7 +78,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // ─── ۲. تعیین جهت ───
             val layoutDirection = if (language == "EN") LayoutDirection.Ltr else LayoutDirection.Rtl
 
             val colorScheme = if (isDarkTheme) {
@@ -96,7 +96,6 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
-            // ─── ۳. اعمال تم به کل محتوا ───
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 MaterialTheme(colorScheme = colorScheme) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
