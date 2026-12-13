@@ -57,122 +57,133 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            OutlinedTextField(
-                value = target,
-                onValueChange = { target = it },
-                label = { Text("آدرس سایت یا آی‌پی (مثلاً google.com یا 1.1.1.1)") },
+            // ─── فرم ورودی ───
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp)
-            )
-            
-            Spacer(Modifier.height(8.dp))
-            
-            OutlinedTextField(
-                value = portText,
-                onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
-                label = { Text("پورت (اختیاری)") },
-                placeholder = { Text("پیش‌فرض: 443") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(12.dp)
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            Button(
-                onClick = {
-                    if (target.isBlank()) {
-                        errorText = "لطفاً یک آدرس وارد کنید"
-                        return@Button
-                    }
-                    
-                    isLoading = true
-                    errorText = null
-                    resolvedIp = null
-                    pingResult = null
-                    portResult = null
-                    httpCode = null
-                    httpDesc = null
-                    
-                    scope.launch {
-                        try {
-                            // ۱. حل دامنه
-                            val ip = withContext(Dispatchers.IO) {
-                                try {
-                                    val addresses = InetAddress.getAllByName(target)
-                                    val ipv4 = addresses.firstOrNull { it is Inet4Address }
-                                    (ipv4 ?: addresses.firstOrNull())?.hostAddress
-                                } catch (e: Exception) { null }
-                            }
-                            
-                            resolvedIp = ip
-                            
-                            if (ip != null) {
-                                val port = if (portText.isBlank()) 443 else portText.toIntOrNull() ?: 443
-                                
-                                // ۲. تست باز بودن پورت با Socket
-                                val start = System.currentTimeMillis()
-                                val isPortOpen = withContext(Dispatchers.IO) {
-                                    try {
-                                        Socket().use { socket ->
-                                            socket.connect(java.net.InetSocketAddress(ip, port), 3000)
-                                            true
-                                        }
-                                    } catch (e: Exception) { false }
-                                }
-                                
-                                portResult = isPortOpen
-                                
-                                if (isPortOpen) {
-                                    pingResult = System.currentTimeMillis() - start
-                                    
-                                    // ۳. تست HTTP
-                                    val scheme = if (port == 443) "https" else "http"
-                                    val testUrl = "$scheme://$target"
-                                    
-                                    val (code, desc) = withContext(Dispatchers.IO) {
-                                        try {
-                                            val url = URL(testUrl)
-                                            val conn = url.openConnection() as HttpURLConnection
-                                            conn.connectTimeout = 5000
-                                            conn.readTimeout = 5000
-                                            conn.requestMethod = "HEAD"
-                                            conn.instanceFollowRedirects = false
-                                            val resCode = conn.responseCode
-                                            conn.disconnect()
-                                            Pair(resCode, getHttpDescription(resCode))
-                                        } catch (e: Exception) {
-                                            Pair(-1, "خطا در برقراری ارتباط HTTP (ممکن است سایت HTTP را مسدود کرده باشد)")
-                                        }
-                                    }
-                                    httpCode = code
-                                    httpDesc = desc
-                                }
-                            } else {
-                                errorText = "آدرس قابل حل نیست (DNS شکست خورد)"
-                            }
-                        } catch (e: Exception) {
-                            errorText = "خطا: ${e.message}"
-                        }
-                        isLoading = false
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                enabled = !isLoading,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6C63FF))
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(20.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
-                if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
-                else Text("تست کن", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("اطلاعات تست", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(12.dp))
+                    
+                    OutlinedTextField(
+                        value = target,
+                        onValueChange = { target = it },
+                        label = { Text("آدرس سایت یا آی‌پی") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    
+                    Spacer(Modifier.height(8.dp))
+                    
+                    OutlinedTextField(
+                        value = portText,
+                        onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("پورت (اختیاری)") },
+                        placeholder = { Text("پیش‌فرض: 443") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Button(
+                        onClick = {
+                            if (target.isBlank()) {
+                                errorText = "لطفاً یک آدرس وارد کنید"
+                                return@Button
+                            }
+                            
+                            isLoading = true
+                            errorText = null
+                            resolvedIp = null
+                            pingResult = null
+                            portResult = null
+                            httpCode = null
+                            httpDesc = null
+                            
+                            scope.launch {
+                                try {
+                                    val ip = withContext(Dispatchers.IO) {
+                                        try {
+                                            val addresses = InetAddress.getAllByName(target)
+                                            val ipv4 = addresses.firstOrNull { it is Inet4Address }
+                                            (ipv4 ?: addresses.firstOrNull())?.hostAddress
+                                        } catch (e: Exception) { null }
+                                    }
+                                    
+                                    resolvedIp = ip
+                                    
+                                    if (ip != null) {
+                                        val port = if (portText.isBlank()) 443 else portText.toIntOrNull() ?: 443
+                                        
+                                        val start = System.currentTimeMillis()
+                                        val isPortOpen = withContext(Dispatchers.IO) {
+                                            try {
+                                                Socket().use { socket ->
+                                                    socket.connect(java.net.InetSocketAddress(ip, port), 3000)
+                                                    true
+                                                }
+                                            } catch (e: Exception) { false }
+                                        }
+                                        
+                                        portResult = isPortOpen
+                                        
+                                        if (isPortOpen) {
+                                            pingResult = System.currentTimeMillis() - start
+                                            
+                                            val scheme = if (port == 443) "https" else "http"
+                                            val testUrl = "$scheme://$target"
+                                            
+                                            val (code, desc) = withContext(Dispatchers.IO) {
+                                                try {
+                                                    val url = URL(testUrl)
+                                                    val conn = url.openConnection() as HttpURLConnection
+                                                    conn.connectTimeout = 5000
+                                                    conn.readTimeout = 5000
+                                                    conn.requestMethod = "HEAD"
+                                                    conn.instanceFollowRedirects = false
+                                                    val resCode = conn.responseCode
+                                                    conn.disconnect()
+                                                    Pair(resCode, getHttpDescription(resCode))
+                                                } catch (e: Exception) {
+                                                    Pair(-1, "خطا در برقراری ارتباط HTTP")
+                                                }
+                                            }
+                                            httpCode = code
+                                            httpDesc = desc
+                                        }
+                                    } else {
+                                        errorText = "آدرس قابل حل نیست (DNS شکست خورد)"
+                                    }
+                                } catch (e: Exception) {
+                                    errorText = "خطا: ${e.message}"
+                                }
+                                isLoading = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        enabled = !isLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6C63FF))
+                    ) {
+                        if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text("تست کن", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
 
             Spacer(Modifier.height(24.dp))
 
+            // ─── نمایش نتایج ───
             errorText?.let {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFD32F2F)), modifier = Modifier.fillMaxWidth()) {
-                    Text(it, color = Color.White, modifier = Modifier.padding(12.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+                    Text(it, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(16.dp))
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -199,7 +210,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                 }
                 ResultCard("کد HTTP", "$code", Icons.Rounded.Http, statusColor)
                 Spacer(Modifier.height(8.dp))
-                Text(httpDesc ?: "", fontSize = 13.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
+                Text(httpDesc ?: "", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -225,12 +236,13 @@ private fun ResultCard(title: String, value: String, icon: androidx.compose.ui.g
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(title, modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray)
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(title, modifier = Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
             Text(value, fontWeight = FontWeight.Bold, color = color, fontSize = 16.sp)
         }
     }

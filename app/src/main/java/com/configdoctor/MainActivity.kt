@@ -31,7 +31,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         
         setContent {
-            // متغیرها
             var themeMode by remember { mutableStateOf("AUTO") }
             var language by remember { mutableStateOf<String?>(null) }
             var showOnboarding by remember { mutableStateOf<Boolean?>(null) }
@@ -68,13 +67,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // محاسبه تم
+            // 🔴 تعیین تم به صورت پیش‌فرض بر اساس ساعت (حتی اگر themeMode هنوز لود نشده باشه)
             val isDarkTheme = when (themeMode) {
                 "DARK" -> true
                 "LIGHT" -> false
                 else -> {
                     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                    hour < 7 || hour >= 19
+                    hour < 7 || hour >= 19 // اگر شب بود، تاریک
                 }
             }
 
