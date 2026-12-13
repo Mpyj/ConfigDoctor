@@ -20,6 +20,7 @@ import com.configdoctor.diagnose.TcpTester
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.Inet4Address
 import java.net.InetAddress
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,14 +92,22 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                     
                     scope.launch {
                         try {
-                            // ۱. تست DNS (Resolve)
+                            // ۱. حل دامنه و انتخاب اولویت‌دار (ترجیحاً IPv4)
                             val ip = withContext(Dispatchers.IO) {
-                                try { InetAddress.getByName(target).hostAddress } catch (e: Exception) { null }
+                                try {
+                                    val addresses = InetAddress.getAllByName(target)
+                                    // اول IPv4 رو پیدا کن
+                                    val ipv4 = addresses.firstOrNull { it is Inet4Address }
+                                    (ipv4 ?: addresses.firstOrNull())?.hostAddress
+                                } catch (e: Exception) { 
+                                    null 
+                                }
                             }
+                            
                             resolvedIp = ip
                             
                             if (ip != null) {
-                                // ۲. تست TCP RTT (پینگ)
+                                // ۲. تست TCP
                                 val port = if (portText.isBlank()) 443 else portText.toIntOrNull() ?: 443
                                 val start = System.currentTimeMillis()
                                 val tcp = TcpTester.test(ip, port, timeoutMs = 3000)

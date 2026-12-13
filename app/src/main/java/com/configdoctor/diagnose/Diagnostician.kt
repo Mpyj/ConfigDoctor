@@ -129,21 +129,20 @@ object Diagnostician {
         }
     }
 
-    suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
+        suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
 
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
 
-            // ─── مرحله ۱: تست پورت‌ها روی IP فعلی (اولویت اول) ───
+            // ─── مرحله ۱: تست پورت‌ها ───
             onProgress("مرحله ۱: تست پورت‌های جایگزین...")
             val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
             if (bestPort != currentConfig.port) {
-                onProgress("✅ پورت بهتر پیدا شد: $bestPort (قبلی: ${currentConfig.port})")
+                onProgress("✅ پورت بهتر پیدا شد: $bestPort")
                 currentConfig = currentConfig.copy(port = bestPort)
                 
-                // چک کنیم با پورت جدید تونل کار می‌کنه؟
                 val testResult = XrayRealDelayTester.test(context, currentConfig, timeoutMs = 5000)
                 if (testResult.ok) {
                     onProgress("✅ با پورت جدید ($bestPort) تونل کار می‌کند! نیازی به تغییر IP نیست.")
@@ -153,15 +152,13 @@ object Diagnostician {
                 onProgress("پورت فعلی بهترین گزینه است.")
             }
 
-            // ─── مرحله ۲: اگه کلودفلر بود، IP رو عوض کن ───
+            // ─── مرحله ۲: تولید و تست IPها (با تست هر دو خانواده) ───
             if (serverType == ServerType.CLOUDFLARE) {
                 onProgress("کلودفلر تشخیص داده شد. مرحله ۲: تولید IPهای جدید...")
                 val randomIps = CloudflareCleanIps.generateRandomIpsFromStorage(context, 100)
                 
-                val isOriginalIpv6 = currentConfig.address.contains(":")
-                val preferredIps = if (isOriginalIpv6) randomIps.filter { it.contains(":") } else randomIps.filter { it.contains(".") }
-                val otherIps = randomIps.filter { it !in preferredIps }
-                val allCandidates = (preferredIps + otherIps).distinct()
+                // برای کلودفلر، هم IPv4 و هم IPv6 رو تست می‌کنیم (بدون اولویت کورکورانه)
+                val allCandidates = randomIps.distinct()
 
                 val tcpCounter = AtomicInteger(0)
                 val tcpSemaphore = Semaphore(10)
@@ -227,8 +224,6 @@ object Diagnostician {
             if (bestSni != null && bestSni.first != (currentConfig.sni ?: currentConfig.host)) {
                 onProgress("✅ SNI بهتر پیدا شد: ${bestSni.first} (تأخیر: ${bestSni.second}ms)")
                 currentConfig = currentConfig.copy(sni = bestSni.first)
-            } else {
-                onProgress("SNI فعلی بهترین گزینه است.")
             }
 
             // ─── مرحله ۴: MTU ───
