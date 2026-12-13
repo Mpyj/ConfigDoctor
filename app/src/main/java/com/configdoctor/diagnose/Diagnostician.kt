@@ -129,16 +129,21 @@ object Diagnostician {
         }
     }
 
-    suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
+        suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
 
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
 
-            // ─── مرحله ۱: برای کلودفلر اول IP رو عوض می‌کنیم ───
+            // ─── مرحله ۱: برای کلودفلر اول IP رو عوض می‌کنیم و SNI رو امن می‌کنیم ───
             if (serverType == ServerType.CLOUDFLARE) {
-                onProgress("کلودفلر تشخیص داده شد. مرحله ۱: تولید IPهای جدید (IPv4 و IPv6)...")
+                onProgress("کلودفلر تشخیص داده شد. مرحله ۱: تولید IPهای جدید...")
+                
+                // 🔴 نکته مهم: ما اینجا SNI رو به یه دامنه عمومی تغییر می‌دیم که کلادفلر قبولش کنه
+                val safeSni = "cdn.cloudflare.com"
+                val baseConfig = currentConfig.copy(sni = safeSni)
+                
                 val randomIps = CloudflareCleanIps.generateRandomIpsFromStorage(context, 100)
                 val allCandidates = randomIps.distinct()
 
@@ -157,7 +162,7 @@ object Diagnostician {
                 if (tcpPassed.isNotEmpty()) {
                     if (mode == HealMode.QUICK) {
                         onProgress("حالت سریع: اولین IP سالم پیدا شد.")
-                        currentConfig = currentConfig.copy(address = tcpPassed.first())
+                        currentConfig = baseConfig.copy(address = tcpPassed.first())
                     } else {
                         val toTestRealDelay = tcpPassed.take(20)
                         val rdSemaphore = Semaphore(5)
@@ -167,7 +172,7 @@ object Diagnostician {
                                 rdSemaphore.withPermit {
                                     val done = rdCounter.incrementAndGet()
                                     onProgress("مرحله ۲: تست $done از ${toTestRealDelay.size} ($ip)")
-                                    val newConfig = currentConfig.copy(address = ip)
+                                    val newConfig = baseConfig.copy(address = ip) // اینجا از baseConfig استفاده می‌کنیم که SNI امن داره
                                     val result = withTimeoutOrNull(7000) { XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000) }
                                     if (result != null && result.ok && result.delayMs != null) HealCandidate(newConfig, result.delayMs) else null
                                 }
@@ -192,20 +197,15 @@ object Diagnostician {
                             val bestStable = stabilityResults.filter { it.second != null }.minByOrNull { it.second!! }
                             if (bestStable != null) {
                                 currentConfig = bestStable.first
-                                onProgress("✅ بهترین IP جدید پیدا شد: ${currentConfig.address}")
+                                onProgress("✅ بهترین IP جدید پیدا شد: ${currentConfig.address} با SNI امن")
                             } else {
                                 currentConfig = realDelayPassed.minByOrNull { it.realDelayMs }?.config ?: currentConfig
                             }
                         } else {
-                            // 🔴 این بخش جدید اضافه شد:
-                            // اگه هیچ IP جدیدی Real Delay رو پاس نکرد، ولی TCP جواب داده بود،
-                            // بهترین IP از نظر TCP رو انتخاب کن تا حداقل IP عوض بشه.
-                            onProgress("⚠️ هیچ IP جدیدی Real Delay نداشت. تغییر IP به اولین IP سالم TCP...")
-                            currentConfig = currentConfig.copy(address = tcpPassed.first())
+                            onProgress("⚠️ هیچ IP جدیدی Real Delay نداشت. تغییر IP به اولین IP سالم...")
+                            currentConfig = baseConfig.copy(address = tcpPassed.first())
                         }
                     }
-                } else {
-                    onProgress("هیچ IP جدیدی حتی TCP هم جواب نداد. استفاده از IP فعلی...")
                 }
             }
 
@@ -213,30 +213,11 @@ object Diagnostician {
             onProgress("مرحله ۴: تست پورت‌های جایگزین...")
             val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
             if (bestPort != currentConfig.port) {
-                onProgress("✅ پورت بهتر پیدا شد: $bestPort (قبلی: ${currentConfig.port})")
+                onProgress("✅ پورت بهتر پیدا شد: $bestPort")
                 currentConfig = currentConfig.copy(port = bestPort)
-            } else {
-                onProgress("پورت فعلی بهترین گزینه است.")
             }
 
-            // ─── مرحله ۳: SNI Rotation (فقط اگه TLS مشکل داشته باشه) ───
-            onProgress("مرحله ۵: تست SNIهای جایگزین...")
-            val testConfig = currentConfig
-            val tlsTester = TlsTester.test(testConfig.address, testConfig.port, testConfig.sni ?: testConfig.host)
-            
-            if (!tlsTester.ok) {
-                val bestSni = SniTester.findBestSni(context, currentConfig)
-                if (bestSni != null && bestSni.first != (currentConfig.sni ?: currentConfig.host)) {
-                    onProgress("✅ SNI بهتر پیدا شد: ${bestSni.first} (تأخیر: ${bestSni.second}ms)")
-                    currentConfig = currentConfig.copy(sni = bestSni.first)
-                } else {
-                    onProgress("SNI فعلی بهترین گزینه است.")
-                }
-            } else {
-                onProgress("TLS با SNI فعلی سالم است. نیازی به تغییر نیست.")
-            }
-
-            // ─── مرحله ۴: MTU ───
+            // ─── مرحله ۳: MTU ───
             onProgress("مرحله نهایی: تست MTU...")
             val mtu = MtuTester.test(currentConfig.address, currentConfig.port)
             if (mtu != null) onProgress("MTU بهینه: $mtu")

@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
             var isSettingsLoaded by remember { mutableStateOf(false) }
             var isChangingLanguage by remember { mutableStateOf(false) }
 
+            // بارگذاری تنظیمات
             LaunchedEffect(Unit) {
                 SettingsManager.getThemeMode(this@MainActivity).collect { themeMode = it }
             }
@@ -66,34 +67,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            if (!isSettingsLoaded) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color(0xFF6C63FF))
-                }
-                return@setContent
-            }
-
-            if (isChangingLanguage) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color(0xFF6C63FF))
-                }
-                return@setContent
-            }
-
-            if (language == null) {
-                LanguageSelectionScreen(
-                    onSelect = { lang ->
-                        isChangingLanguage = true 
-                        lifecycleScope.launch {
-                            SettingsManager.setLanguage(this@MainActivity, lang)
-                        }
-                    }
-                )
-                return@setContent
-            }
-
-            val currentLang = language!!
-
+            // ۱. تعیین تم بر اساس تنظیمات (پیش‌فرض تاریک تا لود شدن کامل)
             val isDarkTheme = when (themeMode) {
                 "DARK" -> true
                 "LIGHT" -> false
@@ -103,7 +77,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            val layoutDirection = if (currentLang == "FA") LayoutDirection.Rtl else LayoutDirection.Ltr
+            // ۲. تعیین جهت (چون زبان هنوز لود نشده، پیش‌فرض RTL می‌ذاریم)
+            val layoutDirection = if (language == "EN") LayoutDirection.Ltr else LayoutDirection.Rtl
 
             val colorScheme = if (isDarkTheme) {
                 darkColorScheme(
@@ -121,9 +96,43 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
+            // ۳. اعمال تم و جهت به کل محتوا
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 MaterialTheme(colorScheme = colorScheme) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        
+                        // ۴. لودینگ اولیه
+                        if (!isSettingsLoaded) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Color(0xFF6C63FF))
+                            }
+                            return@Surface
+                        }
+
+                        // ۵. لودینگ تغییر زبان
+                        if (isChangingLanguage) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Color(0xFF6C63FF))
+                            }
+                            return@Surface
+                        }
+
+                        // ۶. صفحه انتخاب زبان (اگر زبان انتخاب نشده)
+                        if (language == null) {
+                            LanguageSelectionScreen(
+                                onSelect = { lang ->
+                                    isChangingLanguage = true 
+                                    lifecycleScope.launch {
+                                        SettingsManager.setLanguage(this@MainActivity, lang)
+                                    }
+                                }
+                            )
+                            return@Surface
+                        }
+
+                        val currentLang = language!!
+
+                        // ۷. آنبوردینگ یا صفحه اصلی
                         if (showOnboarding == true) {
                             OnboardingScreen(
                                 onFinish = {
