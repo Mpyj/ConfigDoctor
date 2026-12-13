@@ -31,7 +31,7 @@ object VlessParser : ConfigParser {
                 flow = getParam("flow"),
                 publicKey = getParam("pbk"),
                 shortId = getParam("sid"),
-                fm = getParam("fm") // ← حفظ فیلد Fragment
+                fm = getParam("fm")
             )
             Result.success(config)
         } catch (e: Exception) {
@@ -39,24 +39,28 @@ object VlessParser : ConfigParser {
         }
     }
 
+    // ← ساخت دستی لینک (بدون Uri.Builder)
     override fun buildLink(config: VlessConfig): String {
-        val builder = Uri.Builder()
-            .scheme("vless")
-            .authority("${config.uuid}@${config.address}:${config.port}")
-            .appendQueryParameter("type", config.networkType)
-            .appendQueryParameter("security", config.security)
-
-        config.sni?.let { builder.appendQueryParameter("sni", it) }
-        config.host?.let { builder.appendQueryParameter("host", it) }
-        config.path?.let { builder.appendQueryParameter("path", it) }
-        config.fingerprint?.let { builder.appendQueryParameter("fp", it) }
-        config.flow?.let { builder.appendQueryParameter("flow", it) }
-        config.publicKey?.let { builder.appendQueryParameter("pbk", it) }
-        config.shortId?.let { builder.appendQueryParameter("sid", it) }
+        val sb = StringBuilder("vless://")
+        sb.append(config.uuid).append("@").append(config.address).append(":").append(config.port)
         
-        // ← حفظ فیلد Fragment در لینک خروجی
-        config.fm?.let { builder.appendQueryParameter("fm", it) }
+        val params = mutableListOf<String>()
+        params.add("type=${config.networkType}")
+        params.add("security=${config.security}")
+        
+        config.sni?.let { params.add("sni=${Uri.encode(it)}") }
+        config.host?.let { params.add("host=${Uri.encode(it)}") }
+        config.path?.let { params.add("path=${Uri.encode(it)}") }
+        config.fingerprint?.let { params.add("fp=${Uri.encode(it)}") }
+        config.flow?.let { params.add("flow=${Uri.encode(it)}") }
+        config.publicKey?.let { params.add("pbk=${Uri.encode(it)}") }
+        config.shortId?.let { params.add("sid=${Uri.encode(it)}") }
+        config.fm?.let { params.add("fm=${Uri.encode(it)}") }
 
-        return builder.build().toString()
+        if (params.isNotEmpty()) {
+            sb.append("?").append(params.joinToString("&"))
+        }
+        
+        return sb.toString()
     }
 }

@@ -17,21 +17,11 @@ object TrojanParser : ConfigParser {
             fun getParam(name: String): String? = if (params.contains(name)) uri.getQueryParameter(name) else null
 
             val config = VlessConfig(
-                rawLink = link,
-                protocol = "trojan",
-                uuid = password, // در تروجان، پسورد جای UUID استفاده می‌شه
-                address = address,
-                port = port,
-                sni = getParam("sni") ?: getParam("peer"),
-                host = getParam("host"),
-                path = getParam("path"),
-                networkType = getParam("type") ?: "tcp",
-                security = getParam("security") ?: "tls",
-                fingerprint = getParam("fp"),
-                flow = getParam("flow"),
-                publicKey = getParam("pbk"),
-                shortId = getParam("sid"),
-                fm = getParam("fm") // ← اضافه شد
+                rawLink = link, protocol = "trojan", uuid = password, address = address, port = port,
+                sni = getParam("sni") ?: getParam("peer"), host = getParam("host"), path = getParam("path"),
+                networkType = getParam("type") ?: "tcp", security = getParam("security") ?: "tls",
+                fingerprint = getParam("fp"), flow = getParam("flow"), publicKey = getParam("pbk"),
+                shortId = getParam("sid"), fm = getParam("fm")
             )
             Result.success(config)
         } catch (e: Exception) {
@@ -40,21 +30,23 @@ object TrojanParser : ConfigParser {
     }
 
     override fun buildLink(config: VlessConfig): String {
-        val builder = Uri.Builder()
-            .scheme("trojan")
-            .authority("${config.uuid}@${config.address}:${config.port}")
-            .appendQueryParameter("type", config.networkType)
-            .appendQueryParameter("security", config.security)
+        val sb = StringBuilder("trojan://")
+        sb.append(config.uuid).append("@").append(config.address).append(":").append(config.port)
+        
+        val params = mutableListOf<String>()
+        params.add("type=${config.networkType}")
+        params.add("security=${config.security}")
+        
+        config.sni?.let { params.add("sni=${Uri.encode(it)}") }
+        config.host?.let { params.add("host=${Uri.encode(it)}") }
+        config.path?.let { params.add("path=${Uri.encode(it)}") }
+        config.fingerprint?.let { params.add("fp=${Uri.encode(it)}") }
+        config.fm?.let { params.add("fm=${Uri.encode(it)}") }
 
-        config.sni?.let { builder.appendQueryParameter("sni", it) }
-        config.host?.let { builder.appendQueryParameter("host", it) }
-        config.path?.let { builder.appendQueryParameter("path", it) }
-        config.fingerprint?.let { builder.appendQueryParameter("fp", it) }
-        config.flow?.let { builder.appendQueryParameter("flow", it) }
-        config.publicKey?.let { builder.appendQueryParameter("pbk", it) }
-        config.shortId?.let { builder.appendQueryParameter("sid", it) }
-        config.fm?.let { builder.appendQueryParameter("fm", it) }
-
-        return builder.build().toString()
+        if (params.isNotEmpty()) {
+            sb.append("?").append(params.joinToString("&"))
+        }
+        
+        return sb.toString()
     }
 }

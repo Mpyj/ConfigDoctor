@@ -55,7 +55,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
             OutlinedTextField(
                 value = target,
                 onValueChange = { target = it },
-                label = { Text("آدرس سایت یا آی‌پی (مثلاً google.com)") },
+                label = { Text("آدرس سایت یا آی‌پی (مثلاً google.com یا 1.1.1.1)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
@@ -67,6 +67,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                 value = portText,
                 onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
                 label = { Text("پورت (اختیاری)") },
+                placeholder = { Text("پیش‌فرض: 443") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -81,6 +82,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                         errorText = "لطفاً یک آدرس وارد کنید"
                         return@Button
                     }
+                    
                     isLoading = true
                     errorText = null
                     resolvedIp = null
@@ -97,7 +99,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                             
                             if (ip != null) {
                                 // ۲. تست TCP RTT (پینگ)
-                                val port = portText.toIntOrNull() ?: 443
+                                val port = if (portText.isBlank()) 443 else portText.toIntOrNull() ?: 443
                                 val start = System.currentTimeMillis()
                                 val tcp = TcpTester.test(ip, port, timeoutMs = 3000)
                                 if (tcp.ok) {
@@ -158,7 +160,7 @@ private fun ResultCard(title: String, value: String, icon: androidx.compose.ui.g
     ) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Text(title, modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray)
             Text(value, fontWeight = FontWeight.Bold, color = color, fontSize = 16.sp)
         }
