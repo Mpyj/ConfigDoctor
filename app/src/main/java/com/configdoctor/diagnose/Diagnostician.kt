@@ -129,14 +129,14 @@ object Diagnostician {
         }
     }
 
-            suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
+    suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
 
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
 
-            // ─── مرحله ۱: برای کلودفلر اول آی‌پی رو عوض می‌کنیم ───
+            // ─── مرحله ۱: برای کلودفلر اول IP رو عوض می‌کنیم ───
             if (serverType == ServerType.CLOUDFLARE) {
                 onProgress("کلودفلر تشخیص داده شد. مرحله ۱: تولید IPهای جدید (IPv4 و IPv6)...")
                 val randomIps = CloudflareCleanIps.generateRandomIpsFromStorage(context, 100)
@@ -196,14 +196,20 @@ object Diagnostician {
                             } else {
                                 currentConfig = realDelayPassed.minByOrNull { it.realDelayMs }?.config ?: currentConfig
                             }
+                        } else {
+                            // 🔴 این بخش جدید اضافه شد:
+                            // اگه هیچ IP جدیدی Real Delay رو پاس نکرد، ولی TCP جواب داده بود،
+                            // بهترین IP از نظر TCP رو انتخاب کن تا حداقل IP عوض بشه.
+                            onProgress("⚠️ هیچ IP جدیدی Real Delay نداشت. تغییر IP به اولین IP سالم TCP...")
+                            currentConfig = currentConfig.copy(address = tcpPassed.first())
                         }
                     }
                 } else {
-                    onProgress("هیچ IP جدیدی کار نکرد. استفاده از IP فعلی...")
+                    onProgress("هیچ IP جدیدی حتی TCP هم جواب نداد. استفاده از IP فعلی...")
                 }
             }
 
-            // ─── مرحله ۲: تست پورت‌ها روی بهترین IP ───
+            // ─── مرحله ۲: تست پورت‌ها ───
             onProgress("مرحله ۴: تست پورت‌های جایگزین...")
             val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
             if (bestPort != currentConfig.port) {
@@ -213,12 +219,21 @@ object Diagnostician {
                 onProgress("پورت فعلی بهترین گزینه است.")
             }
 
-            // ─── مرحله ۳: SNI Rotation ───
+            // ─── مرحله ۳: SNI Rotation (فقط اگه TLS مشکل داشته باشه) ───
             onProgress("مرحله ۵: تست SNIهای جایگزین...")
-            val bestSni = SniTester.findBestSni(context, currentConfig)
-            if (bestSni != null && bestSni.first != (currentConfig.sni ?: currentConfig.host)) {
-                onProgress("✅ SNI بهتر پیدا شد: ${bestSni.first} (تأخیر: ${bestSni.second}ms)")
-                currentConfig = currentConfig.copy(sni = bestSni.first)
+            val testConfig = currentConfig
+            val tlsTester = TlsTester.test(testConfig.address, testConfig.port, testConfig.sni ?: testConfig.host)
+            
+            if (!tlsTester.ok) {
+                val bestSni = SniTester.findBestSni(context, currentConfig)
+                if (bestSni != null && bestSni.first != (currentConfig.sni ?: currentConfig.host)) {
+                    onProgress("✅ SNI بهتر پیدا شد: ${bestSni.first} (تأخیر: ${bestSni.second}ms)")
+                    currentConfig = currentConfig.copy(sni = bestSni.first)
+                } else {
+                    onProgress("SNI فعلی بهترین گزینه است.")
+                }
+            } else {
+                onProgress("TLS با SNI فعلی سالم است. نیازی به تغییر نیست.")
             }
 
             // ─── مرحله ۴: MTU ───

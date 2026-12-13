@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.Socket
 import java.net.URL
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,6 +35,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
     var resolvedIp by remember { mutableStateOf<String?>(null) }
     var pingResult by remember { mutableStateOf<Long?>(null) }
     var portResult by remember { mutableStateOf<Boolean?>(null) }
+    var httpStatus by remember { mutableStateOf<Int?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
     
     val scope = rememberCoroutineScope()
@@ -57,7 +59,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
             OutlinedTextField(
                 value = target,
                 onValueChange = { target = it },
-                label = { Text("آدرس سایت یا آی‌پی (مثلاً google.com)") },
+                label = { Text("آدرس سایت یا آی‌پی (مثلاً google.com یا 1.1.1.1)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
@@ -90,10 +92,11 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                     resolvedIp = null
                     pingResult = null
                     portResult = null
+                    httpStatus = null
                     
                     scope.launch {
                         try {
-                            // ۱. حل دامنه (IPv4)
+                            // ۱. حل دامنه
                             val ip = withContext(Dispatchers.IO) {
                                 try {
                                     val addresses = InetAddress.getAllByName(target)
@@ -105,35 +108,40 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                             resolvedIp = ip
                             
                             if (ip != null) {
-                                // ۲. تست HTTP (به جای Socket برای دور زدن مشکل پروکسی)
                                 val port = if (portText.isBlank()) 443 else portText.toIntOrNull() ?: 443
-                                val scheme = if (port == 443) "https" else "http"
-                                val testUrl = "$scheme://$target"
                                 
+                                // ۲. تست Socket (برای چک کردن باز بودن پورت)
                                 val start = System.currentTimeMillis()
-                                val isOk = withContext(Dispatchers.IO) {
+                                val isPortOpen = withContext(Dispatchers.IO) {
                                     try {
-                                        val url = URL(testUrl)
-                                        val conn = url.openConnection() as HttpURLConnection
-                                        conn.connectTimeout = 5000
-                                        conn.readTimeout = 5000
-                                        conn.requestMethod = "HEAD"
-                                        conn.instanceFollowRedirects = true
-                                        
-                                        val code = conn.responseCode
-                                        conn.disconnect()
-                                        code in 200..399
-                                    } catch (e: Exception) {
-                                        false
-                                    }
+                                        Socket().use { socket ->
+                                            socket.connect(java.net.InetSocketAddress(ip, port), 3000)
+                                            true
+                                        }
+                                    } catch (e: Exception) { false }
                                 }
                                 
-                                if (isOk) {
+                                portResult = isPortOpen
+                                if (isPortOpen) {
                                     pingResult = System.currentTimeMillis() - start
-                                    portResult = true
-                                } else {
-                                    pingResult = null
-                                    portResult = false
+                                    
+                                    // ۳. اگه پورت باز بود، تست HTTP
+                                    val scheme = if (port == 443) "https" else "http"
+                                    val testUrl = "$scheme://$target"
+                                    val status = withContext(Dispatchers.IO) {
+                                        try {
+                                            val url = URL(testUrl)
+                                            val conn = url.openConnection() as HttpURLConnection
+                                            conn.connectTimeout = 5000
+                                            conn.readTimeout = 5000
+                                            conn.requestMethod = "HEAD"
+                                            conn.instanceFollowRedirects = false
+                                            val code = conn.responseCode
+                                            conn.disconnect()
+                                            code
+                                        } catch (e: Exception) { null }
+                                    }
+                                    httpStatus = status
                                 }
                             } else {
                                 errorText = "آدرس قابل حل نیست (DNS شکست خورد)"
@@ -172,6 +180,15 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
             }
             if (portResult != null) {
                 ResultCard("وضعیت پورت", if (portResult!!) "باز" else "بسته", Icons.Rounded.Lan, if (portResult!!) Color(0xFF4CAF50) else Color(0xFFF44336))
+                Spacer(Modifier.height(8.dp))
+            }
+            if (httpStatus != null) {
+                val statusColor = when (httpStatus) {
+                    in 200..399 -> Color(0xFF4CAF50)
+                    in 400..499 -> Color(0xFFFFC107)
+                    else -> Color(0xFFF44336)
+                }
+                ResultCard("وضعیت HTTP", "$httpStatus", Icons.Rounded.Http, statusColor)
             }
         }
     }
