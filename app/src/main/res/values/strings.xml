@@ -71,17 +71,6 @@
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_start">Get Started</string>
-    <string name="onboarding_title_1">Welcome to Config Doctor</string>
-    <string name="onboarding_desc_1">Your smart tool to test and heal VLESS, VMess, and Trojan configs.</string>
-    <string name="onboarding_title_2">Smart Diagnosis</string>
-    <string name="onboarding_desc_2">Checks TCP, TLS, Real Delay, and Packet Loss to find the exact problem.</string>
-    <string name="onboarding_title_3">Auto Healing</string>
-    <string name="onboarding_desc_3">Generates new clean IPs and tests them in 4 stages to find the best config.</string>
-</resources>
-    <!-- Onboarding (Updated for v1.1) -->
-    <string name="onboarding_skip">Skip</string>
-    <string name="onboarding_next">Next</string>
-    <string name="onboarding_start">Get Started</string>
     
     <string name="onboarding_title_1">Welcome to Config Doctor</string>
     <string name="onboarding_desc_1">Your smart tool to test, heal, and optimize VLESS, VMess, and Trojan configs.</string>
@@ -94,7 +83,8 @@
     
     <string name="onboarding_title_4">Custom Theme & Bilingual</string>
     <string name="onboarding_desc_4">Supports Dark, Light, and Auto themes. Available in both Persian and English to suit your preference.</string>
-        <!-- Speed Test -->
+
+    <!-- Speed Test -->
     <string name="speed_test_title">Speed Test</string>
     <string name="speed_test_start">Start Test</string>
     <string name="speed_test_testing">Testing...</string>
@@ -130,3 +120,4 @@
     <string name="http_500">🔥 Server Error: The target server has an issue.</string>
     <string name="http_minus_1">🔌 HTTP Connection Failed (Site may block HTTP).</string>
     <string name="http_unknown">Unknown Code: %1$d</string>
+</resources>

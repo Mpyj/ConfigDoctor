@@ -71,17 +71,6 @@
     <string name="onboarding_skip">رد کردن</string>
     <string name="onboarding_next">بعدی</string>
     <string name="onboarding_start">شروع کنید</string>
-    <string name="onboarding_title_1">به دکتر کانفیگ خوش آمدید</string>
-    <string name="onboarding_desc_1">ابزار هوشمند شما برای تست و ترمیم کانفیگ‌های VLESS، VMess و Trojan.</string>
-    <string name="onboarding_title_2">تشخیص هوشمند</string>
-    <string name="onboarding_desc_2">TCP، TLS، Real Delay و پکت‌لاس را بررسی می‌کند تا مشکل دقیق را پیدا کند.</string>
-    <string name="onboarding_title_3">ترمیم خودکار</string>
-    <string name="onboarding_desc_3">IPهای تمیز جدید تولید می‌کند و در ۴ مرحله تست می‌کند تا بهترین کانفیگ را پیدا کند.</string>
-</resources>
-    <!-- Onboarding (Updated for v1.1) -->
-    <string name="onboarding_skip">رد کردن</string>
-    <string name="onboarding_next">بعدی</string>
-    <string name="onboarding_start">شروع کنید</string>
     
     <string name="onboarding_title_1">به دکتر کانفیگ خوش آمدید</string>
     <string name="onboarding_desc_1">ابزار هوشمند شما برای تست، ترمیم و بهینه‌سازی کانفیگ‌های VLESS، VMess و Trojan.</string>
@@ -94,7 +83,8 @@
     
     <string name="onboarding_title_4">تم شخصی و دو زبانه</string>
     <string name="onboarding_desc_4">پشتیبانی از تم تاریک، روشن و خودکار. به هر دو زبان فارسی و انگلیسی برای راحتی شما موجود است.</string>
-        <!-- Speed Test -->
+
+    <!-- Speed Test -->
     <string name="speed_test_title">تست سرعت</string>
     <string name="speed_test_start">شروع تست</string>
     <string name="speed_test_testing">در حال تست...</string>
@@ -130,3 +120,4 @@
     <string name="http_500">🔥 خطای سرور (Server Error): سرور سایت دچار مشکل شده است.</string>
     <string name="http_minus_1">🔌 اتصال HTTP برقرار نشد (ممکن است سایت HTTP را مسدود کرده باشد)</string>
     <string name="http_unknown">کد ناشناخته: %1$d</string>
+</resources>
