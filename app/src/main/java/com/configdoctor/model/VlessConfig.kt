@@ -2,17 +2,18 @@ package com.configdoctor.model
 
 data class VlessConfig(
     val rawLink: String,
-    val protocol: String = "vless", // vless, vmess, trojan
+    val protocol: String = "vless",
     val uuid: String,
     val address: String,
     val port: Int,
     val sni: String?,
     val host: String?,
     val path: String?,
-    val networkType: String,   // tcp, ws, grpc
-    val security: String,      // tls, reality, none
+    val networkType: String,
+    val security: String,
     val fingerprint: String?,
     val flow: String?,
     val publicKey: String?,
-    val shortId: String?
+    val shortId: String?,
+    val fm: String? // ← جدید
 )

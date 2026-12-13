@@ -30,6 +30,7 @@ fun MainScreen(
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
     var showSpeedTest by remember { mutableStateOf(false) }
+    var showNetworkTools by remember { mutableStateOf(false) } // ← جدید
 
     if (showSettings) {
         SettingsScreen(
@@ -45,6 +46,11 @@ fun MainScreen(
 
     if (showSpeedTest) {
         SpeedTestScreen(onBack = { showSpeedTest = false })
+        return
+    }
+
+    if (showNetworkTools) {
+        NetworkToolsScreen(onBack = { showNetworkTools = false })
         return
     }
 
@@ -68,9 +74,15 @@ fun MainScreen(
                     Text(stringResource(R.string.app_name), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = textColor)
                 }
                 Row {
+                    // دکمه Network Tools
+                    IconButton(onClick = { showNetworkTools = true }) {
+                        Icon(Icons.Rounded.Lan, contentDescription = "Network Tools", tint = textColor)
+                    }
+                    // دکمه Speed Test
                     IconButton(onClick = { showSpeedTest = true }) {
                         Icon(Icons.Rounded.Speed, contentDescription = "Speed Test", tint = textColor)
                     }
+                    // دکمه Settings
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings), tint = textColor)
                     }

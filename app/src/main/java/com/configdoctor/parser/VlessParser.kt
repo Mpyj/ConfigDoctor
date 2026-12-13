@@ -4,65 +4,34 @@ import android.net.Uri
 import com.configdoctor.model.VlessConfig
 
 object VlessParser : ConfigParser {
-
-    override fun canParse(link: String): Boolean = link.startsWith("vless://", ignoreCase = true)
+    override fun canParse(link: String): Boolean = link.startsWith("vless://")
 
     override fun parse(link: String): Result<VlessConfig> {
-        val trimmed = link.trim()
-        if (!trimmed.startsWith("vless://", ignoreCase = true)) {
-            return Result.failure(IllegalArgumentException("لینک باید با vless:// شروع بشه"))
-        }
-
         return try {
-            val uri = Uri.parse(trimmed)
-            val uuid = uri.userInfo ?: return Result.failure(IllegalArgumentException("UUID پیدا نشد"))
+            val uri = Uri.parse(link)
+            val uuid = uri.userInfo ?: throw IllegalArgumentException("UUID یافت نشد")
+            val address = uri.host ?: throw IllegalArgumentException("آدرس یافت نشد")
+            val port = if (uri.port > 0) uri.port else 443
             
-            var address = uri.host
-            if (address.isNullOrBlank()) {
-                val authority = uri.authority ?: ""
-                val withoutUser = authority.substringAfter("@", authority)
-                address = if (withoutUser.contains("[")) {
-                    withoutUser.substringAfter("[").substringBefore("]")
-                } else {
-                    withoutUser.substringBefore(":")
-                }
-            }
-            
-            if (address.isNullOrBlank()) {
-                return Result.failure(IllegalArgumentException("آدرس سرور پیدا نشد"))
-            }
-
-            var port = uri.port
-            if (port <= 0) {
-                val authority = uri.authority ?: ""
-                val parts = authority.substringAfter("@", authority).split(":")
-                if (parts.size > 1) {
-                    port = parts.last().toIntOrNull() ?: 443
-                } else {
-                    port = 443
-                }
-            }
-
-            val params = mutableMapOf<String, String>()
-            uri.queryParameterNames.forEach { name ->
-                uri.getQueryParameter(name)?.let { params[name] = it }
-            }
+            val params = uri.queryParameterNames
+            fun getParam(name: String): String? = if (params.contains(name)) uri.getQueryParameter(name) else null
 
             val config = VlessConfig(
-                rawLink = trimmed,
+                rawLink = link,
                 protocol = "vless",
                 uuid = uuid,
                 address = address,
                 port = port,
-                sni = params["sni"] ?: params["peer"],
-                host = params["host"],
-                path = params["path"],
-                networkType = params["type"] ?: "tcp",
-                security = params["security"] ?: "none",
-                fingerprint = params["fp"],
-                flow = params["flow"],
-                publicKey = params["pbk"],
-                shortId = params["sid"]
+                sni = getParam("sni") ?: getParam("peer"),
+                host = getParam("host"),
+                path = getParam("path"),
+                networkType = getParam("type") ?: "tcp",
+                security = getParam("security") ?: "none",
+                fingerprint = getParam("fp"),
+                flow = getParam("flow"),
+                publicKey = getParam("pbk"),
+                shortId = getParam("sid"),
+                fm = getParam("fm") // ← حفظ فیلد Fragment
             )
             Result.success(config)
         } catch (e: Exception) {
@@ -71,36 +40,23 @@ object VlessParser : ConfigParser {
     }
 
     override fun buildLink(config: VlessConfig): String {
-        return try {
-            val formattedAddress = if (config.address.contains(":")) "[${config.address}]" else config.address
+        val builder = Uri.Builder()
+            .scheme("vless")
+            .authority("${config.uuid}@${config.address}:${config.port}")
+            .appendQueryParameter("type", config.networkType)
+            .appendQueryParameter("security", config.security)
 
-            val sb = StringBuilder()
-            sb.append("vless://")
-            sb.append(config.uuid)
-            sb.append("@")
-            sb.append(formattedAddress)
-            sb.append(":")
-            sb.append(if (config.port > 0) config.port else 443)
-            
-            val queryParams = mutableListOf<String>()
-            queryParams.add("security=${config.security}")
-            queryParams.add("type=${config.networkType}")
-            
-            if (!config.sni.isNullOrBlank()) queryParams.add("sni=${Uri.encode(config.sni)}")
-            if (!config.host.isNullOrBlank()) queryParams.add("host=${Uri.encode(config.host)}")
-            if (!config.path.isNullOrBlank()) queryParams.add("path=${Uri.encode(config.path)}")
-            if (!config.fingerprint.isNullOrBlank()) queryParams.add("fp=${config.fingerprint}")
-            if (!config.flow.isNullOrBlank()) queryParams.add("flow=${config.flow}")
-            if (!config.publicKey.isNullOrBlank()) queryParams.add("pbk=${config.publicKey}")
-            if (!config.shortId.isNullOrBlank()) queryParams.add("sid=${config.shortId}")
+        config.sni?.let { builder.appendQueryParameter("sni", it) }
+        config.host?.let { builder.appendQueryParameter("host", it) }
+        config.path?.let { builder.appendQueryParameter("path", it) }
+        config.fingerprint?.let { builder.appendQueryParameter("fp", it) }
+        config.flow?.let { builder.appendQueryParameter("flow", it) }
+        config.publicKey?.let { builder.appendQueryParameter("pbk", it) }
+        config.shortId?.let { builder.appendQueryParameter("sid", it) }
+        
+        // ← حفظ فیلد Fragment در لینک خروجی
+        config.fm?.let { builder.appendQueryParameter("fm", it) }
 
-            sb.append("?")
-            sb.append(queryParams.joinToString("&"))
-            sb.append("#Config_Doctor_Healed")
-
-            sb.toString()
-        } catch (e: Exception) {
-            "vless://${config.uuid}@${config.address}:${if (config.port > 0) config.port else 443}?security=${config.security}&type=${config.networkType}"
-        }
+        return builder.build().toString()
     }
 }
