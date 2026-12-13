@@ -75,14 +75,11 @@ object Diagnostician {
             var needsFragment = false
             var fragmentRec: FragmentRecommendation? = null
 
-            // ─── تشخیص عمیق‌تر ───
             if (tcp.ok && !realDelay.ok) {
-                // اگه TLS شکست خورده یا کانفیگ SNI_FILTERED هست
                 if (tlsOk == false) {
                     needsFragment = true
                     fragmentRec = FragmentRecommendation("10-40", "10-20", "tlshello")
                 } else {
-                    // TCP و TLS اوکی هست ولی تونل کار نمی‌کنه (مشکل SNI یا DPI)
                     needsFragment = true
                     fragmentRec = FragmentRecommendation("100-200", "10-20", "1-3")
                 }
@@ -144,11 +141,18 @@ object Diagnostician {
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
 
-            // ۱. کلودفلر: اول IP، بعد پورت
+            // ─── تشخیص خانواده IP (v4 یا v6) ───
+            val isOriginalIpv6 = currentConfig.address.contains(":")
+            onProgress("IP فعلی از نوع ${if (isOriginalIpv6) "IPv6" else "IPv4"} است.")
+
             if (serverType == ServerType.CLOUDFLARE) {
                 onProgress("کلودفلر تشخیص داده شد. مرحله ۱: تولید IPهای جدید...")
                 val randomIps = CloudflareCleanIps.generateRandomIpsFromStorage(context, 100)
-                val allCandidates = randomIps.distinct()
+                
+                // اولویت‌بندی: اول IPهای هم‌خانواده با IP فعلی
+                val preferredIps = if (isOriginalIpv6) randomIps.filter { it.contains(":") } else randomIps.filter { it.contains(".") }
+                val otherIps = randomIps.filter { it !in preferredIps }
+                val allCandidates = (preferredIps + otherIps).distinct()
 
                 val tcpCounter = AtomicInteger(0)
                 val tcpSemaphore = Semaphore(10)
@@ -214,7 +218,6 @@ object Diagnostician {
                     currentConfig = currentConfig.copy(port = bestPort)
                 }
             } 
-            // ۲. سرور شخصی: اول پورت
             else {
                 onProgress("سرور شخصی تشخیص داده شد. مرحله ۱: تست پورت‌های جایگزین...")
                 val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
@@ -226,7 +229,7 @@ object Diagnostician {
                 }
             }
 
-            // ۳. SNI Rotation (برای همه)
+            // ۳. SNI Rotation
             onProgress("تست SNIهای جایگزین...")
             val bestSni = SniTester.findBestSni(context, currentConfig)
             if (bestSni != null && bestSni.first != (currentConfig.sni ?: currentConfig.host)) {
@@ -236,7 +239,7 @@ object Diagnostician {
                 onProgress("SNI فعلی بهترین گزینه است.")
             }
 
-            // ۴. MTU (برای هر دو)
+            // ۴. MTU
             onProgress("مرحله نهایی: تست MTU...")
             val mtu = MtuTester.test(currentConfig.address, currentConfig.port)
             if (mtu != null) onProgress("MTU بهینه: $mtu")

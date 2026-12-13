@@ -29,6 +29,7 @@ fun MainScreen(
 ) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var showSpeedTest by remember { mutableStateOf(false) }
 
     if (showSettings) {
         SettingsScreen(
@@ -42,7 +43,16 @@ fun MainScreen(
         return
     }
 
-    val bgColors = if (isDarkTheme) listOf(Color(0xFF1A1A2E), Color(0xFF16213E), Color(0xFF0F3460)) else listOf(Color(0xFFF8F9FA), Color(0xFFE0E0E0), Color(0xFFD1D1D1))
+    if (showSpeedTest) {
+        SpeedTestScreen(onBack = { showSpeedTest = false })
+        return
+    }
+
+    val bgColors = if (isDarkTheme) {
+        listOf(Color(0xFF1A1A2E), Color(0xFF16213E), Color(0xFF0F3460))
+    } else {
+        listOf(Color(0xFFF8F9FA), Color(0xFFE0E0E0), Color(0xFFD1D1D1))
+    }
     val textColor = if (isDarkTheme) Color.White else Color.Black
 
     Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(colors = bgColors))) {
@@ -58,6 +68,9 @@ fun MainScreen(
                     Text(stringResource(R.string.app_name), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = textColor)
                 }
                 Row {
+                    IconButton(onClick = { showSpeedTest = true }) {
+                        Icon(Icons.Rounded.Speed, contentDescription = "Speed Test", tint = textColor)
+                    }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings), tint = textColor)
                     }

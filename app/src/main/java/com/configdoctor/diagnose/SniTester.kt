@@ -9,7 +9,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 object SniTester {
-    // لیست SNIهای معروف که معمولاً توسط DPI بلاک نمی‌شن
     private val candidateSnies = listOf(
         "cdn.cloudflare.com",
         "www.microsoft.com",
@@ -22,13 +21,13 @@ object SniTester {
     )
 
     suspend fun findBestSni(context: Context, config: VlessConfig): Pair<String, Long>? = withContext(Dispatchers.IO) {
-        // اگه کانفیگ اصلاً SNI نداره، یکی از اینا رو تست کن
-        val currentSni = config.sni ?: config.host ?: config.address
-        val snisToTest = (candidateSnies + currentSni).distinct()
+        val currentSni = config.sni ?: config.host ?: ""
+        val snisToTest = (candidateSnies + currentSni).distinct().filter { it.isNotBlank() }
 
         return@withContext coroutineScope {
             snisToTest.map { sni ->
                 async(Dispatchers.IO) {
+                    // یه کپی از کانفیگ با SNI جدید بساز
                     val newConfig = config.copy(sni = sni)
                     val result = XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000)
                     if (result.ok && result.delayMs != null) {
