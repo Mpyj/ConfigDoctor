@@ -78,3 +78,55 @@
     <string name="onboarding_title_3">Auto Healing</string>
     <string name="onboarding_desc_3">Generates new clean IPs and tests them in 4 stages to find the best config.</string>
 </resources>
+    <!-- Onboarding (Updated for v1.1) -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_start">Get Started</string>
+    
+    <string name="onboarding_title_1">Welcome to Config Doctor</string>
+    <string name="onboarding_desc_1">Your smart tool to test, heal, and optimize VLESS, VMess, and Trojan configs.</string>
+    
+    <string name="onboarding_title_2">Smart Diagnosis & Healing</string>
+    <string name="onboarding_desc_2">Checks TCP, TLS, Real Delay, and Packet Loss. Automatically generates new Cloudflare IPs or optimizes ports to fix broken configs.</string>
+    
+    <string name="onboarding_title_3">Network Tools & Speed Test</string>
+    <string name="onboarding_desc_3">Test your internet speed (Download/Upload) and check any website or IP for open ports and HTTP errors (like 403 Forbidden).</string>
+    
+    <string name="onboarding_title_4">Custom Theme & Bilingual</string>
+    <string name="onboarding_desc_4">Supports Dark, Light, and Auto themes. Available in both Persian and English to suit your preference.</string>
+        <!-- Speed Test -->
+    <string name="speed_test_title">Speed Test</string>
+    <string name="speed_test_start">Start Test</string>
+    <string name="speed_test_testing">Testing...</string>
+    <string name="speed_test_download">Download</string>
+    <string name="speed_test_upload">Upload</string>
+    <string name="speed_test_mbps">Mbps</string>
+    <string name="speed_test_retest">Test Again</string>
+
+    <!-- Network Tools -->
+    <string name="network_tools_title">Network Tools</string>
+    <string name="network_tools_target">Address or IP (e.g. google.com)</string>
+    <string name="network_tools_port">Port (Optional)</string>
+    <string name="network_tools_port_placeholder">Default: 443</string>
+    <string name="network_tools_test">Test</string>
+    <string name="network_tools_info">Test Info</string>
+    <string name="network_tools_resolved_ip">Resolved IP</string>
+    <string name="network_tools_rtt">TCP RTT</string>
+    <string name="network_tools_port_status">Port Status</string>
+    <string name="network_tools_port_open">Open</string>
+    <string name="network_tools_port_closed">Closed</string>
+    <string name="network_tools_http_code">HTTP Code</string>
+    <string name="network_tools_error_empty">Please enter an address</string>
+    <string name="network_tools_error_dns">Could not resolve address (DNS failed)</string>
+
+    <!-- HTTP Descriptions -->
+    <string name="http_200">✅ Success: Site is reachable and responded.</string>
+    <string name="http_300">↪️ Redirect: Site is forwarding to another address.</string>
+    <string name="http_400">❌ Bad Request: Issue with the request sent.</string>
+    <string name="http_401">🔒 Unauthorized: Authentication required.</string>
+    <string name="http_403">🚫 Forbidden: Access to this content is blocked (Likely filtered).</string>
+    <string name="http_404">❓ Not Found: Page does not exist.</string>
+    <string name="http_429">⏳ Too Many Requests: Bot detected.</string>
+    <string name="http_500">🔥 Server Error: The target server has an issue.</string>
+    <string name="http_minus_1">🔌 HTTP Connection Failed (Site may block HTTP).</string>
+    <string name="http_unknown">Unknown Code: %1$d</string>

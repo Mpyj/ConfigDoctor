@@ -78,3 +78,55 @@
     <string name="onboarding_title_3">ترمیم خودکار</string>
     <string name="onboarding_desc_3">IPهای تمیز جدید تولید می‌کند و در ۴ مرحله تست می‌کند تا بهترین کانفیگ را پیدا کند.</string>
 </resources>
+    <!-- Onboarding (Updated for v1.1) -->
+    <string name="onboarding_skip">رد کردن</string>
+    <string name="onboarding_next">بعدی</string>
+    <string name="onboarding_start">شروع کنید</string>
+    
+    <string name="onboarding_title_1">به دکتر کانفیگ خوش آمدید</string>
+    <string name="onboarding_desc_1">ابزار هوشمند شما برای تست، ترمیم و بهینه‌سازی کانفیگ‌های VLESS، VMess و Trojan.</string>
+    
+    <string name="onboarding_title_2">تشخیص و ترمیم هوشمند</string>
+    <string name="onboarding_desc_2">TCP، TLS، Real Delay و پکت‌لاس را بررسی می‌کند. به طور خودکار آی‌پی جدید کلادفلر تولید می‌کند یا پورت‌ها را بهینه می‌کند تا کانفیگ‌های خراب را درست کند.</string>
+    
+    <string name="onboarding_title_3">ابزارهای شبکه و تست سرعت</string>
+    <string name="onboarding_desc_3">سرعت اینترنت خود (دانلود/آپلود) را تست کنید و هر سایت یا آی‌پی را از نظر باز بودن پورت و خطاهای HTTP (مثل 403 فوربیدن) بررسی کنید.</string>
+    
+    <string name="onboarding_title_4">تم شخصی و دو زبانه</string>
+    <string name="onboarding_desc_4">پشتیبانی از تم تاریک، روشن و خودکار. به هر دو زبان فارسی و انگلیسی برای راحتی شما موجود است.</string>
+        <!-- Speed Test -->
+    <string name="speed_test_title">تست سرعت</string>
+    <string name="speed_test_start">شروع تست</string>
+    <string name="speed_test_testing">در حال تست...</string>
+    <string name="speed_test_download">دانلود</string>
+    <string name="speed_test_upload">آپلود</string>
+    <string name="speed_test_mbps">Mbps</string>
+    <string name="speed_test_retest">تست مجدد</string>
+
+    <!-- Network Tools -->
+    <string name="network_tools_title">ابزارهای شبکه</string>
+    <string name="network_tools_target">آدرس سایت یا آی‌پی (مثلاً google.com)</string>
+    <string name="network_tools_port">پورت (اختیاری)</string>
+    <string name="network_tools_port_placeholder">پیش‌فرض: 443</string>
+    <string name="network_tools_test">تست کن</string>
+    <string name="network_tools_info">اطلاعات تست</string>
+    <string name="network_tools_resolved_ip">آی‌پی حل‌شده</string>
+    <string name="network_tools_rtt">تأخیر (TCP RTT)</string>
+    <string name="network_tools_port_status">وضعیت پورت</string>
+    <string name="network_tools_port_open">باز</string>
+    <string name="network_tools_port_closed">بسته</string>
+    <string name="network_tools_http_code">کد HTTP</string>
+    <string name="network_tools_error_empty">لطفاً یک آدرس وارد کنید</string>
+    <string name="network_tools_error_dns">آدرس قابل حل نیست (DNS شکست خورد)</string>
+
+    <!-- HTTP Descriptions -->
+    <string name="http_200">✅ موفق: سایت در دسترس است و به درخواست پاسخ داده است.</string>
+    <string name="http_300">↪️ تغییر مسیر (Redirect): سایت شما را به آدرس دیگری هدایت می‌کند.</string>
+    <string name="http_400">❌ درخواست بد (Bad Request): مشکل از ارسال درخواست شماست.</string>
+    <string name="http_401">🔒 غیرمجاز (Unauthorized): نیاز به احراز هویت دارد.</string>
+    <string name="http_403">🚫 فوربیدن (Forbidden): دسترسی شما به این محتوا مسدود شده است (احتمالاً فیلتر).</string>
+    <string name="http_404">❓ پیدا نشد (Not Found): صفحه‌ای که خواستید وجود ندارد.</string>
+    <string name="http_429">⏳ درخواست بیش از حد: ربات تشخیص داده شد.</string>
+    <string name="http_500">🔥 خطای سرور (Server Error): سرور سایت دچار مشکل شده است.</string>
+    <string name="http_minus_1">🔌 اتصال HTTP برقرار نشد (ممکن است سایت HTTP را مسدود کرده باشد)</string>
+    <string name="http_unknown">کد ناشناخته: %1$d</string>

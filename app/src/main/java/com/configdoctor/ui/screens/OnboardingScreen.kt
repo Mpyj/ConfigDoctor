@@ -25,12 +25,13 @@ import com.configdoctor.R
 @Composable
 fun OnboardingScreen(onFinish: () -> Unit) {
     var page by remember { mutableIntStateOf(0) }
-    val totalPages = 3
+    val totalPages = 4 // ← از ۳ به ۴ افزایش یافت
 
     val pages = listOf(
         Triple(Icons.Rounded.MedicalServices, R.string.onboarding_title_1, R.string.onboarding_desc_1),
-        Triple(Icons.Rounded.Troubleshoot, R.string.onboarding_title_2, R.string.onboarding_desc_2),
-        Triple(Icons.Rounded.Build, R.string.onboarding_title_3, R.string.onboarding_desc_3)
+        Triple(Icons.Rounded.AutoFixHigh, R.string.onboarding_title_2, R.string.onboarding_desc_2), // ← آیکون جدید برای ترمیم
+        Triple(Icons.Rounded.Speed, R.string.onboarding_title_3, R.string.onboarding_desc_3), // ← آیکون جدید برای ابزارها
+        Triple(Icons.Rounded.Palette, R.string.onboarding_title_4, R.string.onboarding_desc_4) // ← آیکون جدید برای تم/زبان
     )
 
     Column(

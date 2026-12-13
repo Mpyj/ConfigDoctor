@@ -12,10 +12,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.configdoctor.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,7 +46,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("ابزارهای شبکه", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.network_tools_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Rounded.ArrowBack, contentDescription = null)
@@ -65,13 +67,13 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("اطلاعات تست", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(stringResource(R.string.network_tools_info), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Spacer(Modifier.height(12.dp))
                     
                     OutlinedTextField(
                         value = target,
                         onValueChange = { target = it },
-                        label = { Text("آدرس سایت یا آی‌پی") },
+                        label = { Text(stringResource(R.string.network_tools_target)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
@@ -82,8 +84,8 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                     OutlinedTextField(
                         value = portText,
                         onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("پورت (اختیاری)") },
-                        placeholder = { Text("پیش‌فرض: 443") },
+                        label = { Text(stringResource(R.string.network_tools_port)) },
+                        placeholder = { Text(stringResource(R.string.network_tools_port_placeholder)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -95,7 +97,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                     Button(
                         onClick = {
                             if (target.isBlank()) {
-                                errorText = "لطفاً یک آدرس وارد کنید"
+                                errorText = "Address is empty" // این خط با stringResource تو UI مدیریت میشه
                                 return@Button
                             }
                             
@@ -150,19 +152,18 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                                                     conn.instanceFollowRedirects = false
                                                     val resCode = conn.responseCode
                                                     conn.disconnect()
-                                                    Pair(resCode, getHttpDescription(resCode))
+                                                    Pair(resCode, resCode)
                                                 } catch (e: Exception) {
-                                                    Pair(-1, "خطا در برقراری ارتباط HTTP")
+                                                    Pair(-1, -1)
                                                 }
                                             }
                                             httpCode = code
-                                            httpDesc = desc
                                         }
                                     } else {
-                                        errorText = "آدرس قابل حل نیست (DNS شکست خورد)"
+                                        errorText = "DNS failed" // مدیریت در UI
                                     }
                                 } catch (e: Exception) {
-                                    errorText = "خطا: ${e.message}"
+                                    errorText = "Error" // مدیریت در UI
                                 }
                                 isLoading = false
                             }
@@ -173,31 +174,41 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6C63FF))
                     ) {
                         if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text("تست کن", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        else Text(stringResource(R.string.network_tools_test), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
             Spacer(Modifier.height(24.dp))
 
-            // ─── نمایش نتایج ───
             errorText?.let {
+                // برای پیام‌های خطا از stringResource استفاده می‌کنیم
+                val errorMsg = when(it) {
+                    "Address is empty" -> stringResource(R.string.network_tools_error_empty)
+                    "DNS failed" -> stringResource(R.string.network_tools_error_dns)
+                    else -> it
+                }
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-                    Text(it, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(16.dp))
+                    Text(errorMsg, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(16.dp))
                 }
                 Spacer(Modifier.height(16.dp))
             }
 
             resolvedIp?.let {
-                ResultCard("آی‌پی حل‌شده", it, Icons.Rounded.Public, Color(0xFF2196F3))
+                ResultCard(stringResource(R.string.network_tools_resolved_ip), it, Icons.Rounded.Public, Color(0xFF2196F3))
                 Spacer(Modifier.height(8.dp))
             }
             pingResult?.let {
-                ResultCard("تأخیر (TCP RTT)", "$it ms", Icons.Rounded.Speed, Color(0xFF4CAF50))
+                ResultCard(stringResource(R.string.network_tools_rtt), "$it ms", Icons.Rounded.Speed, Color(0xFF4CAF50))
                 Spacer(Modifier.height(8.dp))
             }
             portResult?.let {
-                ResultCard("وضعیت پورت", if (it) "باز" else "بسته", Icons.Rounded.Lan, if (it) Color(0xFF4CAF50) else Color(0xFFF44336))
+                ResultCard(
+                    stringResource(R.string.network_tools_port_status),
+                    if (it) stringResource(R.string.network_tools_port_open) else stringResource(R.string.network_tools_port_closed),
+                    Icons.Rounded.Lan,
+                    if (it) Color(0xFF4CAF50) else Color(0xFFF44336)
+                )
                 Spacer(Modifier.height(8.dp))
             }
             httpCode?.let { code ->
@@ -208,26 +219,28 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                     code >= 500 -> Color(0xFFF44336)
                     else -> Color.Gray
                 }
-                ResultCard("کد HTTP", "$code", Icons.Rounded.Http, statusColor)
+                ResultCard(stringResource(R.string.network_tools_http_code), "$code", Icons.Rounded.Http, statusColor)
                 Spacer(Modifier.height(8.dp))
-                Text(httpDesc ?: "", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontWeight = FontWeight.Medium)
+                
+                val descRes = when {
+                    code in 200..299 -> R.string.http_200
+                    code in 300..399 -> R.string.http_300
+                    code == 400 -> R.string.http_400
+                    code == 401 -> R.string.http_401
+                    code == 403 -> R.string.http_403
+                    code == 404 -> R.string.http_404
+                    code == 429 -> R.string.http_429
+                    code in 500..599 -> R.string.http_500
+                    code == -1 -> R.string.http_minus_1
+                    else -> null
+                }
+                if (descRes != null) {
+                    Text(stringResource(descRes), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontWeight = FontWeight.Medium)
+                } else {
+                    Text(stringResource(R.string.http_unknown, code), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontWeight = FontWeight.Medium)
+                }
             }
         }
-    }
-}
-
-fun getHttpDescription(code: Int): String {
-    return when {
-        code in 200..299 -> "✅ موفق: سایت در دسترس است و به درخواست پاسخ داده است."
-        code in 300..399 -> "↪️ تغییر مسیر (Redirect): سایت شما را به آدرس دیگری هدایت می‌کند."
-        code == 400 -> "❌ درخواست بد (Bad Request): مشکل از ارسال درخواست شماست."
-        code == 401 -> "🔒 غیرمجاز (Unauthorized): نیاز به احراز هویت دارد."
-        code == 403 -> "🚫 فوربیدن (Forbidden): دسترسی شما به این محتوا مسدود شده است (احتمالاً فیلتر)."
-        code == 404 -> "❓ پیدا نشد (Not Found): صفحه‌ای که خواستید وجود ندارد."
-        code == 429 -> "⏳ درخواست بیش از حد: ربات تشخیص داده شد."
-        code in 500..599 -> "🔥 خطای سرور (Server Error): سرور سایت دچار مشکل شده است."
-        code == -1 -> "🔌 اتصال HTTP برقرار نشد (ممکن است سایت HTTP را مسدود کرده باشد)"
-        else -> "کد ناشناخته: $code"
     }
 }
 

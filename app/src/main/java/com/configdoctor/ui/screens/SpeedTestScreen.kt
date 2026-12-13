@@ -14,9 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.configdoctor.R
 import com.configdoctor.diagnose.SpeedResult
 import com.configdoctor.diagnose.SpeedTester
 import kotlinx.coroutines.launch
@@ -34,7 +36,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("تست سرعت", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.speed_test_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Rounded.ArrowBack, contentDescription = null)
@@ -47,7 +49,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(padding).padding(24.dp).fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // ─── دکمه تست گرد و بزرگ ───
+            // دکمه تست گرد
             Box(
                 modifier = Modifier
                     .size(160.dp)
@@ -60,15 +62,10 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Rounded.Speed,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(48.dp)
-                    )
+                    Icon(Icons.Rounded.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (isTesting) "در حال تست..." else "شروع تست",
+                        if (isTesting) stringResource(R.string.speed_test_testing) else stringResource(R.string.speed_test_start),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
@@ -78,7 +75,6 @@ fun SpeedTestScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(32.dp))
 
-            // ─── نوار پیشرفت ───
             if (isTesting) {
                 LinearProgressIndicator(
                     progress = { animatedProgress },
@@ -90,17 +86,16 @@ fun SpeedTestScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(32.dp))
 
-            // ─── کارت‌های نتیجه ───
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ResultCard(
-                    title = "دانلود",
+                    title = stringResource(R.string.speed_test_download),
                     value = result?.downloadMbps,
                     icon = Icons.Rounded.Download,
                     color = Color(0xFF4CAF50),
                     modifier = Modifier.weight(1f)
                 )
                 ResultCard(
-                    title = "آپلود",
+                    title = stringResource(R.string.speed_test_upload),
                     value = result?.uploadMbps,
                     icon = Icons.Rounded.Upload,
                     color = Color(0xFF2196F3),
@@ -110,14 +105,12 @@ fun SpeedTestScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.weight(1f))
 
-            // ─── دکمه پایین ───
             Button(
                 onClick = {
                     isTesting = true
                     result = null
                     progress = 0f
                     scope.launch {
-                        // شبیه‌سازی پیشرفت
                         for (i in 1..100) {
                             progress = i / 100f
                             kotlinx.coroutines.delay(30)
@@ -131,7 +124,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6C63FF))
             ) {
-                Text(if (isTesting) "در حال تست..." else "شروع تست", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(if (isTesting) stringResource(R.string.speed_test_testing) else stringResource(R.string.speed_test_start), fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -145,10 +138,7 @@ private fun ResultCard(title: String, value: Float?, icon: androidx.compose.ui.g
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(28.dp))
             Spacer(Modifier.height(8.dp))
             Text(title, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
@@ -159,7 +149,7 @@ private fun ResultCard(title: String, value: Float?, icon: androidx.compose.ui.g
                 fontWeight = FontWeight.Bold,
                 color = color
             )
-            Text("Mbps", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            Text(stringResource(R.string.speed_test_mbps), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         }
     }
 }
