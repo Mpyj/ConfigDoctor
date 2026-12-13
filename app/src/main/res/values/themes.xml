@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ConfigDoctor" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <!-- رنگ اصلی -->
+    <!-- تم اصلی برنامه. استفاده از Light به جای DayNight باعث میشه 
+         صفحه قبل از لود شدن Compose، سفید باشه و پرش رنگی نداشته باشیم -->
+    <style name="Theme.ConfigDoctor" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="colorPrimary">#6C63FF</item>
         <item name="colorPrimaryDark">#1A1A2E</item>
         <item name="colorAccent">#00BFA5</item>
+        <item name="android:windowBackground">@color/white</item>
+        <item name="android:statusBarColor">@color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
