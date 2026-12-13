@@ -43,9 +43,11 @@ Tired of unstable proxy configurations, confusing connection tests, and manually
 
 **Config Doctor** is an Android application designed to diagnose, analyze, and automatically improve proxy configurations.
 
-Instead of relying on a single connectivity test, Config Doctor performs multiple diagnostic checks to help identify connection problems and provides an Auto-Healing system that can generate and test alternative Cloudflare IP configurations.
+Instead of relying on a single connectivity test, Config Doctor performs multiple diagnostic checks to identify potential connection problems.
 
-Whether you want to understand why a configuration is not working or find a better-performing alternative, Config Doctor helps make the process easier.
+Its advanced **Auto-Healing** system can generate alternative configurations using Cloudflare IP addresses, test different configurations, and select the best-performing result.
+
+Whether you want to understand why a configuration is not working or find a better-performing alternative, Config Doctor makes the process easier.
 
 ## Features
 
@@ -58,30 +60,50 @@ A multi-stage diagnostic system that evaluates different aspects of a configurat
 - **Real Delay:** Measures real connection delay using the Xray-based core.
 - **Packet Loss:** Evaluates packet loss.
 - **Jitter:** Measures variations in network delay.
+- **Smart Routing:** Automatically identifies whether a configuration uses Cloudflare or a personal server. Based on the detected server type, the application selects an appropriate optimization approach.
 
 ### Auto-Healing
 
-Automatically generates and evaluates alternative configurations using Cloudflare IP addresses.
+An advanced system that generates and evaluates alternative configurations using Cloudflare IP addresses.
 
 The process includes:
 
-1. Generating alternative configuration versions.
-2. Testing multiple versions in parallel.
-3. Comparing diagnostic results.
-4. Selecting the best-performing result.
-5. Returning the improved configuration.
+1. **Alternative Port Testing:** Checks alternative ports on the current IP.
+2. **IP Generation:** Generates 100 alternative IPv4 and IPv6 addresses.
+3. **Parallel Testing:** Tests multiple configuration variations simultaneously.
+4. **Compatibility Testing:** If the original configuration does not work, a more compatible configuration is tested.
+5. **MTU Optimization:** Searches for a suitable MTU value for personal servers.
+6. **Best Result Selection:** Compares the test results and selects the best-performing configuration.
+7. **Successful IP Caching:** Stores successful IP addresses to make future healing operations faster.
 
-> Currently, Auto-Healing uses Cloudflare IP addresses. Additional sources and methods may be introduced in future versions.
+> **Two-Stage Healing:** Config Doctor first tests configurations using their original settings, including advanced fingerprint and ALPN options. If the configuration fails, it tries a more compatible alternative, such as `fp=chrome`. This approach helps improve compatibility with clients such as v2rayNG and PattNG.
+
+### Network Tools
+
+A collection of network utilities for connection analysis and troubleshooting.
+
+- **Speed Test:** Measures download and upload speeds using Cloudflare servers.
+- **Website & IP Testing:** Displays DNS-resolved IP addresses, TCP RTT, port status, and HTTP response codes such as 403 and 503.
+- **DNS Guide:** Recommends DNS servers based on response speed.
+
+### User Interface & Experience
+
+Designed to provide a clear and convenient experience.
+
+- **Live Healing Cards:** Displays healing progress in real time with dedicated icons.
+- **Quick Copy Snackbar:** Provides a QR Code viewing option after copying a healed configuration.
+- **Consistent Theme Support:** Dark and Light themes work consistently across all screens, including onboarding and language selection.
+- **Bilingual Interface:** Full Persian and English language support.
+- **QR Code Tools:** Scan configuration QR codes and generate QR codes for healed configurations.
+- **RTL & LTR Layouts:** Supports both right-to-left and left-to-right interfaces.
 
 ### Other Features
 
 - Import configurations through subscription links.
-- Scan configuration QR codes.
 - View previous diagnostic results through History.
 - Dark and Light themes.
 - Automatic theme switching based on time.
 - Persian and English language support.
-- Right-to-left and left-to-right layouts.
 
 ## Supported Protocols
 
@@ -106,7 +128,7 @@ Config Doctor is designed to complement proxy clients such as:
 
 These applications handle connections, while Config Doctor focuses on configuration diagnosis, analysis, and improvement.
 
-**Config Doctor is not a replacement for your proxy client.**
+**Config Doctor is not a replacement for your proxy client. It is a companion tool.**
 
 ## Privacy
 
@@ -145,6 +167,11 @@ app/src/main/java/com/configdoctor/
 │   ├── TlsTester.kt
 │   ├── PacketLossTester.kt
 │   ├── XrayRealDelayTester.kt
+│   ├── MtuTester.kt
+│   ├── SniTester.kt
+│   ├── PortScanner.kt
+│   ├── SpeedTester.kt
+│   ├── DnsTester.kt
 │   └── CloudflareCleanIps.kt
 ├── model/
 ├── parser/
@@ -212,6 +239,11 @@ app/build/outputs/apk/debug/
 - [x] QR Code Scanner
 - [x] Diagnostic History
 - [x] Persian and English Support
+- [x] Speed Test
+- [x] Network Tools
+- [x] MTU Testing
+- [x] Two-Stage Healing
+- [x] Successful IP Caching
 - [ ] Additional Auto-Healing sources
 - [ ] More diagnostic improvements
 - [ ] Further UI and performance enhancements
@@ -266,7 +298,7 @@ This is a custom attribution-based license and is not an OSI-approved Open Sourc
 
 این برنامه به‌جای تکیه بر یک تست ساده اتصال، چندین مرحله عیب‌یابی را اجرا می‌کند تا مشکلات احتمالی کانفیگ را شناسایی کند.
 
-همچنین با استفاده از سیستم **Auto-Healing** می‌تواند نسخه‌های جایگزین مبتنی بر IPهای Cloudflare ایجاد و آن‌ها را آزمایش کند تا بهترین نتیجه را انتخاب کند.
+همچنین با استفاده از سیستم پیشرفته **Auto-Healing** می‌تواند نسخه‌های جایگزین مبتنی بر IPهای Cloudflare ایجاد و آن‌ها را آزمایش کند تا بهترین نتیجه را انتخاب کند.
 
 چه بخواهی دلیل کار نکردن یک کانفیگ را پیدا کنی و چه بخواهی جایگزین بهتری برای آن داشته باشی، دکتر کانفیگ این فرایند را ساده‌تر می‌کند.
 
@@ -281,30 +313,50 @@ This is a custom attribution-based license and is not an OSI-approved Open Sourc
 - **Real Delay:** اندازه‌گیری تأخیر واقعی اتصال با استفاده از هسته مبتنی بر Xray.
 - **Packet Loss:** بررسی میزان ازدست‌رفتن بسته‌های شبکه.
 - **Jitter:** اندازه‌گیری نوسانات تأخیر شبکه.
+- **Smart Routing:** تشخیص خودکار نوع سرور و شناسایی اینکه کانفیگ از Cloudflare استفاده می‌کند یا روی سرور شخصی قرار دارد. بر اساس نوع سرور شناسایی‌شده، روش بهینه‌سازی مناسب انتخاب می‌شود.
 
 ### ترمیم خودکار (Auto-Healing)
 
-این قابلیت با استفاده از IPهای جایگزین Cloudflare، نسخه‌های مختلفی از کانفیگ ایجاد و عملکرد آن‌ها را بررسی می‌کند.
+سیستم پیشرفته ترمیم خودکار با استفاده از IPهای جایگزین Cloudflare، نسخه‌های مختلفی از کانفیگ ایجاد و عملکرد آن‌ها را بررسی می‌کند.
 
 مراحل کار:
 
-1. تولید نسخه‌های جایگزین کانفیگ.
-2. آزمایش هم‌زمان نسخه‌های مختلف.
-3. مقایسه نتایج عیب‌یابی.
-4. انتخاب نسخه با بهترین عملکرد.
-5. بازگرداندن کانفیگ بهبودیافته.
+1. **تست پورت‌های جایگزین:** بررسی پورت‌های جایگزین روی IP فعلی.
+2. **تولید IPهای جدید:** تولید ۱۰۰ آدرس جایگزین از خانواده IPv4 و IPv6.
+3. **تست موازی:** آزمایش هم‌زمان نسخه‌های مختلف کانفیگ.
+4. **تست سازگاری:** در صورت کار نکردن تنظیمات اصلی، نسخه سازگارتر کانفیگ نیز آزمایش می‌شود.
+5. **بهینه‌سازی MTU:** پیدا کردن مقدار مناسب MTU برای سرورهای شخصی.
+6. **انتخاب بهترین نتیجه:** مقایسه نتایج و انتخاب کانفیگ با بهترین عملکرد.
+7. **کش کردن IPهای موفق:** ذخیره IPهای سالم برای سریع‌تر شدن ترمیم‌های بعدی.
 
-> در نسخه فعلی، سیستم Auto-Healing از IPهای Cloudflare استفاده می‌کند. منابع و روش‌های بیشتری ممکن است در نسخه‌های آینده اضافه شوند.
+> **ترمیم دو مرحله‌ای:** دکتر کانفیگ ابتدا کانفیگ را با تنظیمات اصلی خودش، از جمله گزینه‌های پیشرفته Fingerprint و ALPN، آزمایش می‌کند. اگر اتصال برقرار نشود، نسخه سازگارتر مانند `fp=chrome` را نیز بررسی می‌کند. این روش به افزایش سازگاری با کلاینت‌هایی مانند v2rayNG و PattNG کمک می‌کند.
+
+### ابزارهای شبکه (Network Tools)
+
+مجموعه‌ای از ابزارهای کاربردی برای بررسی وضعیت شبکه و عیب‌یابی اتصال:
+
+- **Speed Test:** اندازه‌گیری سرعت دانلود و آپلود با استفاده از سرورهای Cloudflare.
+- **تست سایت و IP:** نمایش IP حل‌شده توسط DNS، تأخیر TCP (TCP RTT)، وضعیت پورت و کدهای پاسخ HTTP مانند 403 و 503.
+- **راهنمای DNS:** پیشنهاد DNSهای مناسب بر اساس سرعت پاسخ‌گویی.
+
+### رابط کاربری و تجربه کاربری (UI/UX)
+
+طراحی‌شده برای ارائه تجربه‌ای ساده، روان و قابل‌فهم:
+
+- **کارت ترمیم زنده:** نمایش مراحل ترمیم به‌صورت لحظه‌ای همراه با آیکون‌های اختصاصی.
+- **اسنک‌بار کپی سریع (Snackbar):** پس از کپی لینک کانفیگ ترمیم‌شده، امکان مشاهده QR Code فراهم می‌شود.
+- **هماهنگی کامل تم:** پشتیبانی یکپارچه از تم تاریک و روشن در تمام صفحات، حتی صفحه انتخاب زبان و آنبوردینگ.
+- **رابط کاربری دوزبانه:** پشتیبانی کامل از زبان فارسی و انگلیسی.
+- **ابزارهای QR Code:** اسکن کانفیگ با QR Code و ساخت QR برای کانفیگ‌های ترمیم‌شده.
+- **چیدمان RTL و LTR:** پشتیبانی از چیدمان راست‌چین و چپ‌چین.
 
 ### سایر امکانات
 
 - واردکردن کانفیگ از طریق لینک Subscription.
-- اسکن QR Code کانفیگ‌ها.
 - مشاهده نتایج تست‌های قبلی در بخش History.
 - پوسته روشن و تاریک.
 - تغییر خودکار پوسته بر اساس زمان.
 - پشتیبانی از زبان فارسی و انگلیسی.
-- پشتیبانی از چیدمان راست‌چین و چپ‌چین.
 
 ## پروتکل‌های پشتیبانی‌شده
 
@@ -368,6 +420,11 @@ app/src/main/java/com/configdoctor/
 │   ├── TlsTester.kt
 │   ├── PacketLossTester.kt
 │   ├── XrayRealDelayTester.kt
+│   ├── MtuTester.kt
+│   ├── SniTester.kt
+│   ├── PortScanner.kt
+│   ├── SpeedTester.kt
+│   ├── DnsTester.kt
 │   └── CloudflareCleanIps.kt
 ├── model/
 ├── parser/
@@ -435,6 +492,11 @@ app/build/outputs/apk/debug/
 - [x] اسکن QR Code
 - [x] تاریخچه نتایج عیب‌یابی
 - [x] پشتیبانی از فارسی و انگلیسی
+- [x] تست سرعت (Speed Test)
+- [x] ابزارهای شبکه (Network Tools)
+- [x] تست MTU
+- [x] ترمیم دو مرحله‌ای
+- [x] کش کردن IPهای موفق
 - [ ] اضافه‌کردن منابع بیشتر برای Auto-Healing
 - [ ] بهبود قابلیت‌های عیب‌یابی
 - [ ] بهبودهای بیشتر در رابط کاربری و عملکرد

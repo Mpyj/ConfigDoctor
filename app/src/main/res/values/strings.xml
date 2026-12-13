@@ -75,13 +75,13 @@
     <string name="onboarding_title_1">Welcome to Config Doctor</string>
     <string name="onboarding_desc_1">Your smart tool to test, heal, and optimize VLESS, VMess, and Trojan configs.</string>
     
-    <string name="onboarding_title_2">Smart Diagnosis & Healing</string>
+    <string name="onboarding_title_2">Smart Diagnosis and Healing</string>
     <string name="onboarding_desc_2">Checks TCP, TLS, Real Delay, and Packet Loss. Automatically generates new Cloudflare IPs or optimizes ports to fix broken configs.</string>
     
-    <string name="onboarding_title_3">Network Tools & Speed Test</string>
+    <string name="onboarding_title_3">Network Tools and Speed Test</string>
     <string name="onboarding_desc_3">Test your internet speed (Download/Upload) and check any website or IP for open ports and HTTP errors (like 403 Forbidden).</string>
     
-    <string name="onboarding_title_4">Custom Theme & Bilingual</string>
+    <string name="onboarding_title_4">Custom Theme and Bilingual</string>
     <string name="onboarding_desc_4">Supports Dark, Light, and Auto themes. Available in both Persian and English to suit your preference.</string>
 
     <!-- Speed Test -->
