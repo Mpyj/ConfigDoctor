@@ -67,7 +67,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // ۱. تعیین تم بر اساس تنظیمات (پیش‌فرض تاریک تا لود شدن کامل)
+            // ─── ۱. محاسبه تم (حتی قبل از لود کامل) ───
             val isDarkTheme = when (themeMode) {
                 "DARK" -> true
                 "LIGHT" -> false
@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // ۲. تعیین جهت (چون زبان هنوز لود نشده، پیش‌فرض RTL می‌ذاریم)
+            // ─── ۲. تعیین جهت ───
             val layoutDirection = if (language == "EN") LayoutDirection.Ltr else LayoutDirection.Rtl
 
             val colorScheme = if (isDarkTheme) {
@@ -96,12 +96,11 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
-            // ۳. اعمال تم و جهت به کل محتوا
+            // ─── ۳. اعمال تم به کل محتوا ───
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 MaterialTheme(colorScheme = colorScheme) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         
-                        // ۴. لودینگ اولیه
                         if (!isSettingsLoaded) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(color = Color(0xFF6C63FF))
@@ -109,7 +108,6 @@ class MainActivity : AppCompatActivity() {
                             return@Surface
                         }
 
-                        // ۵. لودینگ تغییر زبان
                         if (isChangingLanguage) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(color = Color(0xFF6C63FF))
@@ -117,7 +115,6 @@ class MainActivity : AppCompatActivity() {
                             return@Surface
                         }
 
-                        // ۶. صفحه انتخاب زبان (اگر زبان انتخاب نشده)
                         if (language == null) {
                             LanguageSelectionScreen(
                                 onSelect = { lang ->
@@ -132,7 +129,6 @@ class MainActivity : AppCompatActivity() {
 
                         val currentLang = language!!
 
-                        // ۷. آنبوردینگ یا صفحه اصلی
                         if (showOnboarding == true) {
                             OnboardingScreen(
                                 onFinish = {

@@ -129,20 +129,19 @@ object Diagnostician {
         }
     }
 
-        suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
+    suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
 
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
 
-            // ─── مرحله ۱: برای کلودفلر اول IP رو عوض می‌کنیم و SNI رو امن می‌کنیم ───
             if (serverType == ServerType.CLOUDFLARE) {
                 onProgress("کلودفلر تشخیص داده شد. مرحله ۱: تولید IPهای جدید...")
                 
-                // 🔴 نکته مهم: ما اینجا SNI رو به یه دامنه عمومی تغییر می‌دیم که کلادفلر قبولش کنه
-                val safeSni = "cdn.cloudflare.com"
-                val baseConfig = currentConfig.copy(sni = safeSni)
+                // 🔴 هماهنگ‌سازی sni و host برای جلوگیری از خطای TLS
+                val safeHost = currentConfig.host ?: currentConfig.sni ?: "cdn.cloudflare.com"
+                val baseConfig = currentConfig.copy(sni = safeHost, host = safeHost)
                 
                 val randomIps = CloudflareCleanIps.generateRandomIpsFromStorage(context, 100)
                 val allCandidates = randomIps.distinct()
@@ -172,7 +171,7 @@ object Diagnostician {
                                 rdSemaphore.withPermit {
                                     val done = rdCounter.incrementAndGet()
                                     onProgress("مرحله ۲: تست $done از ${toTestRealDelay.size} ($ip)")
-                                    val newConfig = baseConfig.copy(address = ip) // اینجا از baseConfig استفاده می‌کنیم که SNI امن داره
+                                    val newConfig = baseConfig.copy(address = ip)
                                     val result = withTimeoutOrNull(7000) { XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000) }
                                     if (result != null && result.ok && result.delayMs != null) HealCandidate(newConfig, result.delayMs) else null
                                 }
@@ -197,7 +196,7 @@ object Diagnostician {
                             val bestStable = stabilityResults.filter { it.second != null }.minByOrNull { it.second!! }
                             if (bestStable != null) {
                                 currentConfig = bestStable.first
-                                onProgress("✅ بهترین IP جدید پیدا شد: ${currentConfig.address} با SNI امن")
+                                onProgress("✅ بهترین IP جدید پیدا شد: ${currentConfig.address}")
                             } else {
                                 currentConfig = realDelayPassed.minByOrNull { it.realDelayMs }?.config ?: currentConfig
                             }
