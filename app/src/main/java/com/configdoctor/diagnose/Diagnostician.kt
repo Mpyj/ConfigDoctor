@@ -136,13 +136,39 @@ object Diagnostician {
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
 
+            // ─── مرحله ۱: تست پورت‌ها روی IP فعلی ───
+            onProgress("مرحله ۱: تست پورت‌های جایگزین...")
+            val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
+            if (bestPort != currentConfig.port) {
+                onProgress("✅ پورت بهتر پیدا شد: $bestPort")
+                
+                // 🔴 تست دو مرحله‌ای برای پورت جدید
+                val advancedConfig = currentConfig.copy(port = bestPort)
+                var testResult = XrayRealDelayTester.test(context, advancedConfig, timeoutMs = 5000)
+                
+                if (testResult.ok) {
+                    onProgress("✅ با پورت جدید ($bestPort) و تنظیمات اصلی کار کرد!")
+                    return@withContext advancedConfig
+                } else {
+                    // اگه با تنظیمات اصلی کار نکرد، نسخه ساده‌سازی شده رو تست کن
+                    onProgress("⚠️ تنظیمات اصلی جواب نداد، تلاش برای نسخه سازگارتر...")
+                    val compatibleConfig = currentConfig.copy(
+                        port = bestPort,
+                        alpn = if (bestPort == 2096 || bestPort == 2087 || bestPort == 8443) "h2" else null,
+                        fingerprint = if (currentConfig.fingerprint == "unsafe") "chrome" else currentConfig.fingerprint,
+                        cs = null
+                    )
+                    testResult = XrayRealDelayTester.test(context, compatibleConfig, timeoutMs = 5000)
+                    if (testResult.ok) {
+                        onProgress("✅ با نسخه سازگارتر ($bestPort) کار کرد!")
+                        return@withContext compatibleConfig
+                    }
+                }
+            }
+
+            // ─── مرحله ۲: ترمیم IP ───
             if (serverType == ServerType.CLOUDFLARE) {
-                onProgress("کلودفلر تشخیص داده شد. مرحله ۱: تولید IPهای جدید...")
-                
-                // 🔴 هماهنگ‌سازی sni و host
-                val safeHost = currentConfig.host ?: currentConfig.sni ?: "cdn.cloudflare.com"
-                val baseConfig = currentConfig.copy(sni = safeHost, host = safeHost)
-                
+                onProgress("کلودفلر تشخیص داده شد. مرحله ۲: تولید IPهای جدید...")
                 val randomIps = CloudflareCleanIps.generateRandomIpsFromStorage(context, 100)
                 val allCandidates = randomIps.distinct()
 
@@ -152,7 +178,7 @@ object Diagnostician {
                     async(Dispatchers.IO) {
                         tcpSemaphore.withPermit {
                             val done = tcpCounter.incrementAndGet()
-                            if (done % 10 == 0) onProgress("مرحله ۱: تست $done از ${allCandidates.size}")
+                            if (done % 10 == 0) onProgress("مرحله ۲: تست $done از ${allCandidates.size}")
                             if (TcpTester.test(ip, currentConfig.port, timeoutMs = 1000).ok) ip else null
                         }
                     }
@@ -161,19 +187,40 @@ object Diagnostician {
                 if (tcpPassed.isNotEmpty()) {
                     if (mode == HealMode.QUICK) {
                         onProgress("حالت سریع: اولین IP سالم پیدا شد.")
-                        currentConfig = baseConfig.copy(address = tcpPassed.first())
+                        currentConfig = currentConfig.copy(address = tcpPassed.first())
                     } else {
                         val toTestRealDelay = tcpPassed.take(20)
                         val rdSemaphore = Semaphore(5)
                         val rdCounter = AtomicInteger(0)
+                        
                         val realDelayPassed = toTestRealDelay.map { ip ->
                             async(Dispatchers.IO) {
                                 rdSemaphore.withPermit {
                                     val done = rdCounter.incrementAndGet()
-                                    onProgress("مرحله ۲: تست $done از ${toTestRealDelay.size} ($ip)")
-                                    val newConfig = baseConfig.copy(address = ip)
-                                    val result = withTimeoutOrNull(7000) { XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000) }
-                                    if (result != null && result.ok && result.delayMs != null) HealCandidate(newConfig, result.delayMs) else null
+                                    onProgress("مرحله ۳: تست $done از ${toTestRealDelay.size} ($ip)")
+                                    
+                                    // 🔴 اول با تنظیمات اصلی تست کن
+                                    var newConfig = currentConfig.copy(address = ip)
+                                    var result = withTimeoutOrNull(7000) { XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000) }
+                                    
+                                    if (result != null && result.ok && result.delayMs != null) {
+                                        return@withPermit HealCandidate(newConfig, result.delayMs)
+                                    }
+                                    
+                                    // اگه تنظیمات اصلی جواب نداد، نسخه سازگارتر رو تست کن
+                                    newConfig = currentConfig.copy(
+                                        address = ip,
+                                        alpn = if (currentConfig.port == 2096 || currentConfig.port == 2087 || currentConfig.port == 8443) "h2" else null,
+                                        fingerprint = if (currentConfig.fingerprint == "unsafe") "chrome" else currentConfig.fingerprint,
+                                        cs = null
+                                    )
+                                    result = withTimeoutOrNull(7000) { XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000) }
+                                    
+                                    if (result != null && result.ok && result.delayMs != null) {
+                                        HealCandidate(newConfig, result.delayMs)
+                                    } else {
+                                        null
+                                    }
                                 }
                             }
                         }.awaitAll().filterNotNull()
@@ -182,7 +229,7 @@ object Diagnostician {
                             val topCandidates = realDelayPassed.sortedBy { it.realDelayMs }.take(3)
                             val stabilityResults = topCandidates.mapIndexed { index, candidate ->
                                 async(Dispatchers.IO) {
-                                    onProgress("مرحله ۳: تست پایداری ${index + 1} از ${topCandidates.size}")
+                                    onProgress("مرحله ۴: تست پایداری ${index + 1} از ${topCandidates.size}")
                                     val delays = mutableListOf<Long>()
                                     var successCount = 0
                                     repeat(3) {
@@ -200,20 +247,9 @@ object Diagnostician {
                             } else {
                                 currentConfig = realDelayPassed.minByOrNull { it.realDelayMs }?.config ?: currentConfig
                             }
-                        } else {
-                            onProgress("⚠️ هیچ IP جدیدی Real Delay نداشت. تغییر IP به اولین IP سالم...")
-                            currentConfig = baseConfig.copy(address = tcpPassed.first())
                         }
                     }
                 }
-            }
-
-            // ─── مرحله ۲: تست پورت‌ها ───
-            onProgress("مرحله ۴: تست پورت‌های جایگزین...")
-            val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
-            if (bestPort != currentConfig.port) {
-                onProgress("✅ پورت بهتر پیدا شد: $bestPort")
-                currentConfig = currentConfig.copy(port = bestPort)
             }
 
             // ─── مرحله ۳: MTU ───

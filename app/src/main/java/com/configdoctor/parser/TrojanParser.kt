@@ -21,7 +21,8 @@ object TrojanParser : ConfigParser {
                 sni = getParam("sni") ?: getParam("peer"), host = getParam("host"), path = getParam("path"),
                 networkType = getParam("type") ?: "tcp", security = getParam("security") ?: "tls",
                 fingerprint = getParam("fp"), flow = getParam("flow"), publicKey = getParam("pbk"),
-                shortId = getParam("sid"), fm = getParam("fm")
+                shortId = getParam("sid"), fm = getParam("fm"),
+                alpn = getParam("alpn"), cs = getParam("cs") // ← اضافه شد
             )
             Result.success(config)
         } catch (e: Exception) {
@@ -42,6 +43,8 @@ object TrojanParser : ConfigParser {
         config.path?.let { params.add("path=${Uri.encode(it)}") }
         config.fingerprint?.let { params.add("fp=${Uri.encode(it)}") }
         config.fm?.let { params.add("fm=${Uri.encode(it)}") }
+        config.alpn?.let { params.add("alpn=${Uri.encode(it)}") }
+        config.cs?.let { params.add("cs=${Uri.encode(it)}") }
 
         if (params.isNotEmpty()) {
             sb.append("?").append(params.joinToString("&"))

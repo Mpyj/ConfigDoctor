@@ -25,10 +25,12 @@ object VmessParser : ConfigParser {
                 networkType = json.optString("net", "tcp"),
                 security = json.optString("tls", "none"),
                 fingerprint = json.optString("fp", null),
-                flow = null, // VMess معمولاً flow نداره
+                flow = null,
                 publicKey = null,
                 shortId = null,
-                fm = null // ← اضافه شد
+                fm = null,
+                alpn = json.optString("alpn", null), // ← اضافه شد
+                cs = null // vmess معمولاً cs ندارد
             )
             Result.success(config)
         } catch (e: Exception) {
@@ -49,6 +51,7 @@ object VmessParser : ConfigParser {
             put("path", config.path ?: "")
             put("tls", config.security)
             put("sni", config.sni ?: "")
+            config.alpn?.let { put("alpn", it) } // ← اضافه شد
         }
         val base64 = Base64.encodeToString(json.toString().toByteArray(), Base64.NO_WRAP)
         return "vmess://$base64"

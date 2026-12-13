@@ -31,7 +31,9 @@ object VlessParser : ConfigParser {
                 flow = getParam("flow"),
                 publicKey = getParam("pbk"),
                 shortId = getParam("sid"),
-                fm = getParam("fm")
+                fm = getParam("fm"),
+                alpn = getParam("alpn"),
+                cs = getParam("cs")
             )
             Result.success(config)
         } catch (e: Exception) {
@@ -39,7 +41,6 @@ object VlessParser : ConfigParser {
         }
     }
 
-    // ← ساخت دستی لینک (بدون Uri.Builder)
     override fun buildLink(config: VlessConfig): String {
         val sb = StringBuilder("vless://")
         sb.append(config.uuid).append("@").append(config.address).append(":").append(config.port)
@@ -56,6 +57,8 @@ object VlessParser : ConfigParser {
         config.publicKey?.let { params.add("pbk=${Uri.encode(it)}") }
         config.shortId?.let { params.add("sid=${Uri.encode(it)}") }
         config.fm?.let { params.add("fm=${Uri.encode(it)}") }
+        config.alpn?.let { params.add("alpn=${Uri.encode(it)}") }
+        config.cs?.let { params.add("cs=${Uri.encode(it)}") }
 
         if (params.isNotEmpty()) {
             sb.append("?").append(params.joinToString("&"))
