@@ -129,35 +129,17 @@ object Diagnostician {
         }
     }
 
-        suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
+            suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
 
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
 
-            // ─── مرحله ۱: تست پورت‌ها ───
-            onProgress("مرحله ۱: تست پورت‌های جایگزین...")
-            val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
-            if (bestPort != currentConfig.port) {
-                onProgress("✅ پورت بهتر پیدا شد: $bestPort")
-                currentConfig = currentConfig.copy(port = bestPort)
-                
-                val testResult = XrayRealDelayTester.test(context, currentConfig, timeoutMs = 5000)
-                if (testResult.ok) {
-                    onProgress("✅ با پورت جدید ($bestPort) تونل کار می‌کند! نیازی به تغییر IP نیست.")
-                    return@withContext currentConfig
-                }
-            } else {
-                onProgress("پورت فعلی بهترین گزینه است.")
-            }
-
-            // ─── مرحله ۲: تولید و تست IPها (با تست هر دو خانواده) ───
+            // ─── مرحله ۱: برای کلودفلر اول آی‌پی رو عوض می‌کنیم ───
             if (serverType == ServerType.CLOUDFLARE) {
-                onProgress("کلودفلر تشخیص داده شد. مرحله ۲: تولید IPهای جدید...")
+                onProgress("کلودفلر تشخیص داده شد. مرحله ۱: تولید IPهای جدید (IPv4 و IPv6)...")
                 val randomIps = CloudflareCleanIps.generateRandomIpsFromStorage(context, 100)
-                
-                // برای کلودفلر، هم IPv4 و هم IPv6 رو تست می‌کنیم (بدون اولویت کورکورانه)
                 val allCandidates = randomIps.distinct()
 
                 val tcpCounter = AtomicInteger(0)
@@ -166,7 +148,7 @@ object Diagnostician {
                     async(Dispatchers.IO) {
                         tcpSemaphore.withPermit {
                             val done = tcpCounter.incrementAndGet()
-                            if (done % 10 == 0) onProgress("مرحله ۲: تست $done از ${allCandidates.size}")
+                            if (done % 10 == 0) onProgress("مرحله ۱: تست $done از ${allCandidates.size}")
                             if (TcpTester.test(ip, currentConfig.port, timeoutMs = 1000).ok) ip else null
                         }
                     }
@@ -184,7 +166,7 @@ object Diagnostician {
                             async(Dispatchers.IO) {
                                 rdSemaphore.withPermit {
                                     val done = rdCounter.incrementAndGet()
-                                    onProgress("مرحله ۳: تست $done از ${toTestRealDelay.size} ($ip)")
+                                    onProgress("مرحله ۲: تست $done از ${toTestRealDelay.size} ($ip)")
                                     val newConfig = currentConfig.copy(address = ip)
                                     val result = withTimeoutOrNull(7000) { XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000) }
                                     if (result != null && result.ok && result.delayMs != null) HealCandidate(newConfig, result.delayMs) else null
@@ -196,7 +178,7 @@ object Diagnostician {
                             val topCandidates = realDelayPassed.sortedBy { it.realDelayMs }.take(3)
                             val stabilityResults = topCandidates.mapIndexed { index, candidate ->
                                 async(Dispatchers.IO) {
-                                    onProgress("مرحله ۴: تست پایداری ${index + 1} از ${topCandidates.size}")
+                                    onProgress("مرحله ۳: تست پایداری ${index + 1} از ${topCandidates.size}")
                                     val delays = mutableListOf<Long>()
                                     var successCount = 0
                                     repeat(3) {
@@ -210,12 +192,25 @@ object Diagnostician {
                             val bestStable = stabilityResults.filter { it.second != null }.minByOrNull { it.second!! }
                             if (bestStable != null) {
                                 currentConfig = bestStable.first
+                                onProgress("✅ بهترین IP جدید پیدا شد: ${currentConfig.address}")
                             } else {
                                 currentConfig = realDelayPassed.minByOrNull { it.realDelayMs }?.config ?: currentConfig
                             }
                         }
                     }
+                } else {
+                    onProgress("هیچ IP جدیدی کار نکرد. استفاده از IP فعلی...")
                 }
+            }
+
+            // ─── مرحله ۲: تست پورت‌ها روی بهترین IP ───
+            onProgress("مرحله ۴: تست پورت‌های جایگزین...")
+            val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
+            if (bestPort != currentConfig.port) {
+                onProgress("✅ پورت بهتر پیدا شد: $bestPort (قبلی: ${currentConfig.port})")
+                currentConfig = currentConfig.copy(port = bestPort)
+            } else {
+                onProgress("پورت فعلی بهترین گزینه است.")
             }
 
             // ─── مرحله ۳: SNI Rotation ───

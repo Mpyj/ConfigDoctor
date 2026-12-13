@@ -16,12 +16,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.configdoctor.diagnose.TcpTester
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.URL
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,7 +57,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
             OutlinedTextField(
                 value = target,
                 onValueChange = { target = it },
-                label = { Text("آدرس سایت یا آی‌پی (مثلاً google.com یا 1.1.1.1)") },
+                label = { Text("آدرس سایت یا آی‌پی (مثلاً google.com)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
@@ -92,26 +93,42 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                     
                     scope.launch {
                         try {
-                            // ۱. حل دامنه و انتخاب اولویت‌دار (ترجیحاً IPv4)
+                            // ۱. حل دامنه (IPv4)
                             val ip = withContext(Dispatchers.IO) {
                                 try {
                                     val addresses = InetAddress.getAllByName(target)
-                                    // اول IPv4 رو پیدا کن
                                     val ipv4 = addresses.firstOrNull { it is Inet4Address }
                                     (ipv4 ?: addresses.firstOrNull())?.hostAddress
-                                } catch (e: Exception) { 
-                                    null 
-                                }
+                                } catch (e: Exception) { null }
                             }
                             
                             resolvedIp = ip
                             
                             if (ip != null) {
-                                // ۲. تست TCP
+                                // ۲. تست HTTP (به جای Socket برای دور زدن مشکل پروکسی)
                                 val port = if (portText.isBlank()) 443 else portText.toIntOrNull() ?: 443
+                                val scheme = if (port == 443) "https" else "http"
+                                val testUrl = "$scheme://$target"
+                                
                                 val start = System.currentTimeMillis()
-                                val tcp = TcpTester.test(ip, port, timeoutMs = 3000)
-                                if (tcp.ok) {
+                                val isOk = withContext(Dispatchers.IO) {
+                                    try {
+                                        val url = URL(testUrl)
+                                        val conn = url.openConnection() as HttpURLConnection
+                                        conn.connectTimeout = 5000
+                                        conn.readTimeout = 5000
+                                        conn.requestMethod = "HEAD"
+                                        conn.instanceFollowRedirects = true
+                                        
+                                        val code = conn.responseCode
+                                        conn.disconnect()
+                                        code in 200..399
+                                    } catch (e: Exception) {
+                                        false
+                                    }
+                                }
+                                
+                                if (isOk) {
                                     pingResult = System.currentTimeMillis() - start
                                     portResult = true
                                 } else {
