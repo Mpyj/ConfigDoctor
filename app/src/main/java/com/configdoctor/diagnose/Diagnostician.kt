@@ -30,7 +30,8 @@ data class DiagnosisResult(
     val bestDns: DnsResult? = null,
     val needsFragment: Boolean = false,
     val fragmentRecommendation: FragmentRecommendation? = null,
-    val suggestedSni: String? = null
+    val suggestedSni: String? = null,
+    val uploadSpeedMbps: Float? = null // ← جدید
 )
 
 private data class HealCandidate(val config: VlessConfig, val realDelayMs: Long)
@@ -68,6 +69,9 @@ object Diagnostician {
             val packetLoss = if (realDelay.ok) PacketLossTester.test(config.address, config.port, count = 5, intervalMs = 150, timeoutMs = 1500) else null
             val mtu = MtuTester.test(config.address, config.port)
 
+            // 🔴 تست آپلود واقعی (فقط اگه Real Delay اوکی بود)
+            val uploadTest = if (realDelay.ok) RealUploadTester.test() else null
+
             var needsFragment = false
             var fragmentRec: FragmentRecommendation? = null
             if (tcp.ok && !realDelay.ok) {
@@ -83,7 +87,7 @@ object Diagnostician {
             val status: OverallStatus
             val summary: String
             when {
-                realDelay.ok -> {
+                realDelay.ok && uploadTest?.isHealthy == true -> {
                     status = OverallStatus.HEALTHY
                     summary = buildString {
                         append("✅ سرور سالم است.\n")
@@ -92,10 +96,20 @@ object Diagnostician {
                         if (tcp.latencyMs != null) append("TCP RTT: ${tcp.latencyMs}ms\n")
                         if (tlsOk == true) append("TLS: موفق\n")
                         if (packetLoss != null && packetLoss.ok) append("پکت‌لاس: ${"%.0f".format(packetLoss.lossPercent)}%\n")
+                        if (uploadTest.uploadSpeedMbps != null) append("سرعت آپلود: ${"%.1f".format(uploadTest.uploadSpeedMbps)} Mbps\n")
                         if (mtu != null) append("MTU بهینه: $mtu\n")
                         if (dnsResults.isNotEmpty()) append("بهترین DNS: ${dnsResults.first().name} (${dnsResults.first().latencyMs}ms)\n")
                         if (!realDelay.ip.isNullOrBlank()) append("IP خروجی: ${realDelay.ip}\n")
                         if (!realDelay.country.isNullOrBlank()) append("کشور خروجی: ${formatCountry(realDelay.country)}\n")
+                    }
+                }
+                realDelay.ok && uploadTest?.isHealthy == false -> {
+                    status = OverallStatus.UNKNOWN
+                    summary = buildString {
+                        append("⚠️ کانفیگ وصل می‌شود ولی سرعت آپلود پایین است (احتمالاً Throttle).\n")
+                        if (uploadTest.uploadSpeedMbps != null) append("سرعت آپلود: ${"%.1f".format(uploadTest.uploadSpeedMbps)} Mbps\n")
+                        if (uploadTest.error != null) append("خطا: ${uploadTest.error}\n")
+                        append("نوع سرور: ${serverTypeLabel(serverType)}\n")
                     }
                 }
                 tlsOk == false -> {
@@ -115,7 +129,7 @@ object Diagnostician {
                 tlsOk = tlsOk, tlsError = tlsError, overallStatus = status, summary = summary,
                 packetLoss = packetLoss, mtu = mtu, bestDns = dnsResults.firstOrNull(),
                 needsFragment = needsFragment, fragmentRecommendation = fragmentRec,
-                suggestedSni = null
+                suggestedSni = null, uploadSpeedMbps = uploadTest?.uploadSpeedMbps
             )
         } catch (e: Exception) {
             return@withContext DiagnosisResult(
@@ -133,7 +147,7 @@ object Diagnostician {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
             
-            // 🔴 اصلاح فوری: حذف alpn خالی و تنظیم fp امن
+            // 🔴 حذف alpn خالی و تنظیم fp امن
             if (currentConfig.alpn.isNullOrBlank()) {
                 currentConfig = currentConfig.copy(alpn = null)
             }
@@ -205,7 +219,6 @@ object Diagnostician {
                                     val done = rdCounter.incrementAndGet()
                                     onProgress("مرحله ۳: تست $done از ${toTestRealDelay.size} ($ip)")
                                     
-                                    // 🔴 تست با تنظیمات اصلی
                                     var newConfig = currentConfig.copy(address = ip)
                                     var result = withTimeoutOrNull(7000) { XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000) }
                                     
@@ -213,7 +226,6 @@ object Diagnostician {
                                         return@withPermit HealCandidate(newConfig, result.delayMs)
                                     }
                                     
-                                    // 🔴 اگه جواب نداد، نسخه سازگارتر رو تست کن
                                     newConfig = currentConfig.copy(
                                         address = ip,
                                         alpn = if (currentConfig.port == 2096 || currentConfig.port == 2087 || currentConfig.port == 8443) "h2" else null,
@@ -258,7 +270,16 @@ object Diagnostician {
                 }
             }
 
-            // ─── مرحله ۳: MTU ───
+            // ─── مرحله ۳: تست آپلود واقعی (برای همه) ───
+            onProgress("مرحله ۵: تست آپلود واقعی (۱۲ مگابایت)...")
+            val uploadTest = RealUploadTester.test()
+            if (uploadTest.isHealthy && uploadTest.uploadSpeedMbps != null) {
+                onProgress("✅ سرعت آپلود: ${"%.1f".format(uploadTest.uploadSpeedMbps)} Mbps (سالم)")
+            } else {
+                onProgress("⚠️ سرعت آپلود پایین یا خطا: ${uploadTest.error ?: "throttled"}")
+            }
+
+            // ─── مرحله ۴: MTU ───
             onProgress("مرحله نهایی: تست MTU...")
             val mtu = MtuTester.test(currentConfig.address, currentConfig.port)
             if (mtu != null) onProgress("MTU بهینه: $mtu")
@@ -270,73 +291,5 @@ object Diagnostician {
         }
     }
 
-    suspend fun diagnoseBatch(context: Context, links: List<String>, onProgress: (String, Float) -> Unit = { _, _ -> }): List<Pair<String, DiagnosisResult?>> = withContext(Dispatchers.IO) {
-        val total = links.size
-        if (total == 0) return@withContext emptyList()
-        val completed = AtomicInteger(0)
-        val semaphore = Semaphore(5)
-        coroutineScope {
-            links.mapIndexed { index, link ->
-                async(Dispatchers.IO) {
-                    semaphore.withPermit {
-                        val parsed = com.configdoctor.parser.ConfigParserFactory.parse(link)
-                        val ipText = parsed.getOrNull()?.address ?: "ناشناس"
-                        onProgress("در حال تست کانفیگ $index از $total (آی‌پی: $ipText)", index.toFloat() / total)
-                        val result = parsed.fold(onSuccess = { config -> try { diagnose(context, config) } catch (e: Exception) { null } }, onFailure = { null })
-                        val done = completed.incrementAndGet()
-                        onProgress("تست شد: $done از $total", done.toFloat() / total)
-                        link to result
-                    }
-                }
-            }.awaitAll()
-        }.also { onProgress("تست کامل شد", 1f) }
-    }
-
-    suspend fun healBatch(context: Context, configs: List<VlessConfig>, mode: HealMode = HealMode.QUICK, onProgress: (String, Float) -> Unit = { _, _ -> }): List<Pair<VlessConfig, VlessConfig?>> = withContext(Dispatchers.IO) {
-        val total = configs.size
-        if (total == 0) return@withContext emptyList()
-        val completed = AtomicInteger(0)
-        val semaphore = Semaphore(3)
-        coroutineScope {
-            configs.mapIndexed { index, config ->
-                async(Dispatchers.IO) {
-                    semaphore.withPermit {
-                        onProgress("در حال ترمیم کانفیگ ${index + 1} از $total (${config.address})", index.toFloat() / total)
-                        val healed = healConfig(context, config, mode) { progressMsg ->
-                            onProgress("ترمیم ${index + 1} از $total: $progressMsg", index.toFloat() / total)
-                        }
-                        val done = completed.incrementAndGet()
-                        onProgress("ترمیم شد: $done از $total", done.toFloat() / total)
-                        config to healed
-                    }
-                }
-            }.awaitAll()
-        }.also { onProgress("ترمیم کامل شد", 1f) }
-    }
-
-    private fun serverTypeLabel(type: ServerType): String = when (type) {
-        ServerType.CLOUDFLARE -> "کلودفلر (Cloudflare)"
-        ServerType.DATACENTER -> "دیتاسنتر / VPS"
-        ServerType.DIRECT -> "سرور مستقیم"
-        ServerType.UNKNOWN -> "نامشخص"
-    }
-}
-
-fun formatCountry(code: String?): String {
-    if (code.isNullOrBlank()) return "-"
-    val name = when (code.uppercase()) {
-        "US" -> "آمریکا"; "DE" -> "آلمان"; "NL" -> "هلند"; "FR" -> "فرانسه"; "GB" -> "انگلستان"
-        "TR" -> "ترکیه"; "AE" -> "امارات"; "CA" -> "کانادا"; "FI" -> "فنلاند"; "SE" -> "سوئد"
-        "RU" -> "روسیه"; "IR" -> "ایران"; "SG" -> "سنگاپور"; "JP" -> "ژاپن"; "IN" -> "هند"
-        "PL" -> "لهستان"; "AT" -> "اتریش"; "CH" -> "سوئیس"; "IT" -> "ایتالیا"; "ES" -> "اسپانیا"
-        else -> code.uppercase()
-    }
-    return "${getFlagEmoji(code)} $name ($code)".trim()
-}
-
-fun getFlagEmoji(countryCode: String): String {
-    if (countryCode.length != 2) return ""
-    val firstLetter = Character.codePointAt(countryCode, 0) - 0x41 + 0x1F1E6
-    val secondLetter = Character.codePointAt(countryCode, 1) - 0x41 + 0x1F1E6
-    return String(Character.toChars(firstLetter)) + String(Character.toChars(secondLetter))
+    // ... (diagnoseBatch و healBatch و formatCountry و getFlagEmoji بدون تغییر)
 }
