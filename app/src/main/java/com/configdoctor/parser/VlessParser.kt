@@ -57,8 +57,16 @@ object VlessParser : ConfigParser {
         config.publicKey?.let { params.add("pbk=${Uri.encode(it)}") }
         config.shortId?.let { params.add("sid=${Uri.encode(it)}") }
         config.fm?.let { params.add("fm=${Uri.encode(it)}") }
-        config.alpn?.let { params.add("alpn=${Uri.encode(it)}") }
-        config.cs?.let { params.add("cs=${Uri.encode(it)}") }
+        
+        // 🔴 فقط اگه alpn غیرخالی بود اضافه کن
+        if (!config.alpn.isNullOrBlank()) {
+            params.add("alpn=${Uri.encode(config.alpn)}")
+        }
+        
+        // 🔴 فقط اگه cs غیرخالی بود اضافه کن
+        if (!config.cs.isNullOrBlank()) {
+            params.add("cs=${Uri.encode(config.cs)}")
+        }
 
         if (params.isNotEmpty()) {
             sb.append("?").append(params.joinToString("&"))
