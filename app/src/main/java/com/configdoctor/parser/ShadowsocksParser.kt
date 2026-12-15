@@ -13,13 +13,12 @@ object ShadowsocksParser : ConfigParser {
             val fragment = trimmed.substringAfter("#", "")
             val mainPart = trimmed.substringBefore("#")
 
-            // تلاش برای فرمت ۱: ss://base64(method:password)@address:port
             val uri = Uri.parse("ss://$mainPart")
             val userInfo = uri.userInfo
             val host = uri.host
-            val port = uri.port
+            val uriPort = uri.port
 
-            if (userInfo != null && host != null && port > 0) {
+            if (userInfo != null && host != null && uriPort > 0) {
                 val decoded = decodeBase64(userInfo) ?: userInfo
                 val parts = decoded.split(":", limit = 2)
                 val method = parts.getOrNull(0) ?: ""
@@ -31,7 +30,7 @@ object ShadowsocksParser : ConfigParser {
                         protocol = "ss",
                         uuid = password,
                         address = host,
-                        port = port,
+                        port = uriPort,
                         sni = null,
                         host = null,
                         path = null,
@@ -48,7 +47,6 @@ object ShadowsocksParser : ConfigParser {
                 )
             }
 
-            // تلاش برای فرمت ۲: ss://base64(method:password@address:port)
             val decoded = decodeBase64(mainPart) ?: throw IllegalArgumentException("Invalid SS link")
             val atIndex = decoded.lastIndexOf("@")
             if (atIndex == -1) throw IllegalArgumentException("Invalid SS format")
@@ -93,9 +91,7 @@ object ShadowsocksParser : ConfigParser {
         val methodPassword = "${config.method ?: "aes-256-gcm"}:${config.uuid}"
         val encoded = Base64.encodeToString(methodPassword.toByteArray(), Base64.NO_WRAP)
         val sb = StringBuilder("ss://$encoded@${config.address}:${config.port}")
-        if (!config.remark.isNullOrBlank()) {
-            sb.append("#").append(Uri.encode(config.remark))
-        }
+        if (!config.remark.isNullOrBlank()) sb.append("#").append(Uri.encode(config.remark))
         return sb.toString()
     }
 

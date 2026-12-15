@@ -9,7 +9,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,7 +32,6 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
         else -> Triple(Color(0xFF9E9E9E), Icons.Rounded.Info, "وضعیت نامشخص")
     }
 
-    // انیمیشن Pulse برای آیکون
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val scale by infiniteTransition.animateFloat(
         initialValue = 1f,
@@ -83,7 +82,6 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
                     }
                 }
 
-                // هشدار Fragment
                 if (res.needsFragment) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -121,7 +119,6 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
                     }
                 }
 
-                // SNI پیشنهادی
                 if (res.suggestedSni != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
