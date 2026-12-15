@@ -33,7 +33,8 @@ object VlessParser : ConfigParser {
                 shortId = getParam("sid"),
                 fm = getParam("fm"),
                 alpn = getParam("alpn"),
-                cs = getParam("cs")
+                cs = getParam("cs"),
+                remark = uri.fragment // ← خواندن اسم کانفیگ
             )
             Result.success(config)
         } catch (e: Exception) {
@@ -47,14 +48,12 @@ object VlessParser : ConfigParser {
         
         val params = mutableListOf<String>()
         
-        // 🔴 پارامترهای حیاتی که باید همیشه باشن
         params.add("type=${config.networkType}")
         params.add("security=${config.security}")
         params.add("encryption=none")
         params.add("insecure=0")
         params.add("allowInsecure=0")
         
-        // 🔴 اضافه کردن بقیه پارامترها
         config.sni?.let { params.add("sni=${Uri.encode(it)}") }
         config.host?.let { params.add("host=${Uri.encode(it)}") }
         config.path?.let { params.add("path=${Uri.encode(it)}") }
@@ -64,18 +63,20 @@ object VlessParser : ConfigParser {
         config.shortId?.let { params.add("sid=${Uri.encode(it)}") }
         config.fm?.let { params.add("fm=${Uri.encode(it)}") }
         
-        // 🔴 فقط اگه alpn غیرخالی بود اضافه کن
         if (!config.alpn.isNullOrBlank()) {
             params.add("alpn=${Uri.encode(config.alpn)}")
         }
-        
-        // 🔴 فقط اگه cs غیرخالی بود اضافه کن
         if (!config.cs.isNullOrBlank()) {
             params.add("cs=${Uri.encode(config.cs)}")
         }
 
         if (params.isNotEmpty()) {
             sb.append("?").append(params.joinToString("&"))
+        }
+        
+        // 🔴 اضافه کردن اسم کانفیگ به آخر لینک
+        if (!config.remark.isNullOrBlank()) {
+            sb.append("#").append(Uri.encode(config.remark))
         }
         
         return sb.toString()
