@@ -46,9 +46,15 @@ object VlessParser : ConfigParser {
         sb.append(config.uuid).append("@").append(config.address).append(":").append(config.port)
         
         val params = mutableListOf<String>()
+        
+        // 🔴 پارامترهای حیاتی که باید همیشه باشن
         params.add("type=${config.networkType}")
         params.add("security=${config.security}")
+        params.add("encryption=none")
+        params.add("insecure=0")
+        params.add("allowInsecure=0")
         
+        // 🔴 اضافه کردن بقیه پارامترها
         config.sni?.let { params.add("sni=${Uri.encode(it)}") }
         config.host?.let { params.add("host=${Uri.encode(it)}") }
         config.path?.let { params.add("path=${Uri.encode(it)}") }
