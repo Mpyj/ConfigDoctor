@@ -1,7 +1,7 @@
 package com.configdoctor.parser
 
 object ConfigParserFactory {
-    private val parsers = listOf(VlessParser, VmessParser, TrojanParser)
+    private val parsers = listOf(VlessParser, VmessParser, TrojanParser, ShadowsocksParser)
 
     fun getParser(link: String): ConfigParser? {
         return parsers.firstOrNull { it.canParse(link) }
