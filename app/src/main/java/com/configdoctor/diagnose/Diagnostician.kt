@@ -132,6 +132,14 @@ object Diagnostician {
     suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
+            
+            // 🔴 اصلاح فوری: حذف alpn خالی و تنظیم fp امن
+            if (currentConfig.alpn.isNullOrBlank()) {
+                currentConfig = currentConfig.copy(alpn = null)
+            }
+            if (currentConfig.fingerprint.isNullOrBlank() || currentConfig.fingerprint == "unsafe") {
+                currentConfig = currentConfig.copy(fingerprint = "chrome")
+            }
 
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
@@ -142,15 +150,13 @@ object Diagnostician {
             if (bestPort != currentConfig.port) {
                 onProgress("✅ پورت بهتر پیدا شد: $bestPort")
                 
-                // 🔴 تست دو مرحله‌ای برای پورت جدید
                 val advancedConfig = currentConfig.copy(port = bestPort)
                 var testResult = XrayRealDelayTester.test(context, advancedConfig, timeoutMs = 5000)
                 
                 if (testResult.ok) {
-                    onProgress("✅ با پورت جدید ($bestPort) و تنظیمات اصلی کار کرد!")
+                    onProgress("✅ با پورت جدید ($bestPort) کار کرد!")
                     return@withContext advancedConfig
                 } else {
-                    // اگه با تنظیمات اصلی کار نکرد، نسخه ساده‌سازی شده رو تست کن
                     onProgress("⚠️ تنظیمات اصلی جواب نداد، تلاش برای نسخه سازگارتر...")
                     val compatibleConfig = currentConfig.copy(
                         port = bestPort,
@@ -199,7 +205,7 @@ object Diagnostician {
                                     val done = rdCounter.incrementAndGet()
                                     onProgress("مرحله ۳: تست $done از ${toTestRealDelay.size} ($ip)")
                                     
-                                    // 🔴 اول با تنظیمات اصلی تست کن
+                                    // 🔴 تست با تنظیمات اصلی
                                     var newConfig = currentConfig.copy(address = ip)
                                     var result = withTimeoutOrNull(7000) { XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000) }
                                     
@@ -207,11 +213,11 @@ object Diagnostician {
                                         return@withPermit HealCandidate(newConfig, result.delayMs)
                                     }
                                     
-                                    // اگه تنظیمات اصلی جواب نداد، نسخه سازگارتر رو تست کن
+                                    // 🔴 اگه جواب نداد، نسخه سازگارتر رو تست کن
                                     newConfig = currentConfig.copy(
                                         address = ip,
                                         alpn = if (currentConfig.port == 2096 || currentConfig.port == 2087 || currentConfig.port == 8443) "h2" else null,
-                                        fingerprint = if (currentConfig.fingerprint == "unsafe") "chrome" else currentConfig.fingerprint,
+                                        fingerprint = "chrome",
                                         cs = null
                                     )
                                     result = withTimeoutOrNull(7000) { XrayRealDelayTester.test(context, newConfig, timeoutMs = 5000) }
