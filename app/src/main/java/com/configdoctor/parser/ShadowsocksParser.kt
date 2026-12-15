@@ -13,15 +13,13 @@ object ShadowsocksParser : ConfigParser {
             val fragment = trimmed.substringAfter("#", "")
             val mainPart = trimmed.substringBefore("#")
 
-            // فرمت ۱: ss://base64(method:password)@address:port
-            // فرمت ۲: ss://base64(method:password@address:port)
+            // تلاش برای فرمت ۱: ss://base64(method:password)@address:port
             val uri = Uri.parse("ss://$mainPart")
             val userInfo = uri.userInfo
             val host = uri.host
             val port = uri.port
 
             if (userInfo != null && host != null && port > 0) {
-                // فرمت ۱
                 val decoded = decodeBase64(userInfo) ?: userInfo
                 val parts = decoded.split(":", limit = 2)
                 val method = parts.getOrNull(0) ?: ""
@@ -48,45 +46,44 @@ object ShadowsocksParser : ConfigParser {
                         remark = fragment
                     )
                 )
-            } else {
-                // فرمت ۲: کل رشته Base64 شده
-                val decoded = decodeBase64(mainPart) ?: throw IllegalArgumentException("Invalid SS link")
-                val atIndex = decoded.lastIndexOf("@")
-                if (atIndex == -1) throw IllegalArgumentException("Invalid SS format")
-                
-                val methodPass = decoded.substring(0, atIndex)
-                val addressPort = decoded.substring(atIndex + 1)
-                
-                val methodPassParts = methodPass.split(":", limit = 2)
-                val method = methodPassParts.getOrNull(0) ?: ""
-                val password = methodPassParts.getOrNull(1) ?: ""
-                
-                val addressParts = addressPort.split(":", limit = 2)
-                val address = addressParts.getOrNull(0) ?: ""
-                val port = addressParts.getOrNull(1)?.toIntOrNull() ?: 443
-
-                return Result.success(
-                    VlessConfig(
-                        rawLink = link,
-                        protocol = "ss",
-                        uuid = password,
-                        address = address,
-                        port = port,
-                        sni = null,
-                        host = null,
-                        path = null,
-                        networkType = "tcp",
-                        security = "none",
-                        fingerprint = null,
-                        flow = null,
-                        publicKey = null,
-                        shortId = null,
-                        fm = null,
-                        method = method,
-                        remark = fragment
-                    )
-                )
             }
+
+            // تلاش برای فرمت ۲: ss://base64(method:password@address:port)
+            val decoded = decodeBase64(mainPart) ?: throw IllegalArgumentException("Invalid SS link")
+            val atIndex = decoded.lastIndexOf("@")
+            if (atIndex == -1) throw IllegalArgumentException("Invalid SS format")
+
+            val methodPass = decoded.substring(0, atIndex)
+            val addressPort = decoded.substring(atIndex + 1)
+            val methodPassParts = methodPass.split(":", limit = 2)
+            val method = methodPassParts.getOrNull(0) ?: ""
+            val password = methodPassParts.getOrNull(1) ?: ""
+
+            val addressParts = addressPort.split(":", limit = 2)
+            val address = addressParts.getOrNull(0) ?: ""
+            val port = addressParts.getOrNull(1)?.toIntOrNull() ?: 443
+
+            return Result.success(
+                VlessConfig(
+                    rawLink = link,
+                    protocol = "ss",
+                    uuid = password,
+                    address = address,
+                    port = port,
+                    sni = null,
+                    host = null,
+                    path = null,
+                    networkType = "tcp",
+                    security = "none",
+                    fingerprint = null,
+                    flow = null,
+                    publicKey = null,
+                    shortId = null,
+                    fm = null,
+                    method = method,
+                    remark = fragment
+                )
+            )
         } catch (e: Exception) {
             Result.failure(e)
         }
