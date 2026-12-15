@@ -1,5 +1,6 @@
 package com.configdoctor.ui.components
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -12,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +31,18 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
         OverallStatus.IP_DEAD -> Triple(Color(0xFFF44336), Icons.Rounded.Error, "سرور پاسخ نمی‌دهد")
         else -> Triple(Color(0xFF9E9E9E), Icons.Rounded.Info, "وضعیت نامشخص")
     }
+
+    // انیمیشن Pulse برای آیکون
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale"
+    )
 
     val cardBg = if (isDarkTheme) Color(0xFF16213E) else Color.White
     val textColor = if (isDarkTheme) Color(0xFFE0E0E0) else Color.DarkGray
@@ -52,6 +66,7 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
                     Box(
                         modifier = Modifier
                             .size(56.dp)
+                            .scale(scale)
                             .background(color.copy(alpha = 0.15f), CircleShape)
                             .clip(CircleShape),
                         contentAlignment = Alignment.Center
@@ -68,7 +83,7 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
                     }
                 }
 
-                // ─── هشدار Fragment ───
+                // هشدار Fragment
                 if (res.needsFragment) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -87,7 +102,6 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
                                 fontSize = 11.sp,
                                 color = if (isDarkTheme) Color.White.copy(alpha = 0.8f) else Color.DarkGray
                             )
-                            
                             res.fragmentRecommendation?.let { rec ->
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Surface(
@@ -107,7 +121,7 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
                     }
                 }
 
-                // ─── SNI پیشنهادی ───
+                // SNI پیشنهادی
                 if (res.suggestedSni != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -126,7 +140,6 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
                 }
             }
 
-            // خط رنگی پایین کارت
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)

@@ -30,7 +30,7 @@ fun MainScreen(
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
     var showSpeedTest by remember { mutableStateOf(false) }
-    var showNetworkTools by remember { mutableStateOf(false) } // ← جدید
+    var showNetworkTools by remember { mutableStateOf(false) }
 
     if (showSettings) {
         SettingsScreen(
@@ -61,49 +61,102 @@ fun MainScreen(
     }
     val textColor = if (isDarkTheme) Color.White else Color.Black
 
-    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(colors = bgColors))) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    Scaffold(
+        containerColor = Color.Transparent,
+        bottomBar = {
+            NavigationBar(
+                containerColor = if (isDarkTheme) Color(0xFF16213E) else Color.White,
+                tonalElevation = 8.dp
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, modifier = Modifier.size(36.dp), tint = Color(0xFF6C63FF))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.app_name), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = textColor)
-                }
-                Row {
-                    // دکمه Network Tools
-                    IconButton(onClick = { showNetworkTools = true }) {
-                        Icon(Icons.Rounded.Lan, contentDescription = "Network Tools", tint = textColor)
+                NavigationBarItem(
+                    selected = selectedTabIndex == 0,
+                    onClick = { selectedTabIndex = 0 },
+                    icon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_single), fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFF6C63FF),
+                        selectedTextColor = Color(0xFF6C63FF),
+                        indicatorColor = Color(0xFF6C63FF).copy(alpha = 0.15f)
+                    )
+                )
+                NavigationBarItem(
+                    selected = selectedTabIndex == 1,
+                    onClick = { selectedTabIndex = 1 },
+                    icon = { Icon(Icons.Rounded.ListAlt, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_batch), fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFF6C63FF),
+                        selectedTextColor = Color(0xFF6C63FF),
+                        indicatorColor = Color(0xFF6C63FF).copy(alpha = 0.15f)
+                    )
+                )
+                NavigationBarItem(
+                    selected = showNetworkTools,
+                    onClick = { showNetworkTools = true },
+                    icon = { Icon(Icons.Rounded.Lan, contentDescription = null) },
+                    label = { Text("شبکه", fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFF6C63FF),
+                        selectedTextColor = Color(0xFF6C63FF),
+                        indicatorColor = Color(0xFF6C63FF).copy(alpha = 0.15f)
+                    )
+                )
+                NavigationBarItem(
+                    selected = showSpeedTest,
+                    onClick = { showSpeedTest = true },
+                    icon = { Icon(Icons.Rounded.Speed, contentDescription = null) },
+                    label = { Text("سرعت", fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFF6C63FF),
+                        selectedTextColor = Color(0xFF6C63FF),
+                        indicatorColor = Color(0xFF6C63FF).copy(alpha = 0.15f)
+                    )
+                )
+            }
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .background(Brush.verticalGradient(colors = bgColors))
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // هدر
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 24.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.HealthAndSafety,
+                            contentDescription = null,
+                            modifier = Modifier.size(36.dp),
+                            tint = Color(0xFF6C63FF)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.app_name),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor
+                        )
                     }
-                    // دکمه Speed Test
-                    IconButton(onClick = { showSpeedTest = true }) {
-                        Icon(Icons.Rounded.Speed, contentDescription = "Speed Test", tint = textColor)
-                    }
-                    // دکمه Settings
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings), tint = textColor)
                     }
                 }
-            }
 
-            TabRow(
-                selectedTabIndex = selectedTabIndex,
-                containerColor = Color.Transparent,
-                contentColor = Color(0xFF6C63FF),
-                divider = {}
-            ) {
-                Tab(selected = selectedTabIndex == 0, onClick = { selectedTabIndex = 0 }, text = { Text(stringResource(R.string.tab_single), fontWeight = FontWeight.Bold) })
-                Tab(selected = selectedTabIndex == 1, onClick = { selectedTabIndex = 1 }, text = { Text(stringResource(R.string.tab_batch), fontWeight = FontWeight.Bold) })
-            }
-
-            Box(modifier = Modifier.weight(1f)) {
-                if (selectedTabIndex == 0) {
-                    SingleConfigTab(activity = activity, isDarkTheme = isDarkTheme)
-                } else {
-                    BatchTab(activity = activity, isDarkTheme = isDarkTheme)
+                // محتوای تب
+                Box(modifier = Modifier.weight(1f)) {
+                    if (selectedTabIndex == 0) {
+                        SingleConfigTab(activity = activity, isDarkTheme = isDarkTheme)
+                    } else {
+                        BatchTab(activity = activity, isDarkTheme = isDarkTheme)
+                    }
                 }
             }
         }
