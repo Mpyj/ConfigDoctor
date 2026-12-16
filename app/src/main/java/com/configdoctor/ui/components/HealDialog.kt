@@ -1,30 +1,72 @@
-package com.configdoctor.ui.components
-
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-
-@Composable
-fun HealModeDialog(
-    onDismiss: () -> Unit,
-    onQuick: () -> Unit,
-    onDeep: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("انتخاب حالت ترمیم", fontWeight = FontWeight.Bold) },
-        text = {
-            Text("• حالت سریع: فقط ۲-۳ ثانیه.\n• حالت کامل: دقیق‌ترین (تا ۳۰ ثانیه).", fontSize = 13.sp)
+if (showHealDialog && diagnosisResult != null) {
+    HealModeDialog(
+        onDismiss = { showHealDialog = false },
+        onQuick = {
+            // ترمیم سریع با خروجی VLESS
+            showHealDialog = false
+            isHealing = true
+            healingProgressList = emptyList()
+            addProgress("شروع ترمیم سریع...")
+            scope.launch {
+                val res = diagnosisResult!!
+                val healedConfig = Diagnostician.healConfig(activity, res.config, Diagnostician.HealMode.QUICK) { p -> addProgress(p) }
+                if (healedConfig != null) {
+                    healedLink = ConfigParserFactory.buildLink(healedConfig)
+                    // ذخیره تاریخچه...
+                } else { errorText = "No healthy path found." }
+                isHealing = false
+            }
         },
-        confirmButton = {
-            TextButton(onClick = onQuick) { Text("ترمیم سریع") }
+        onDeep = {
+            // ترمیم کامل با خروجی VLESS
+            showHealDialog = false
+            isHealing = true
+            healingProgressList = emptyList()
+            addProgress("شروع ترمیم کامل...")
+            scope.launch {
+                val res = diagnosisResult!!
+                val healedConfig = Diagnostician.healConfig(activity, res.config, Diagnostician.HealMode.DEEP) { p -> addProgress(p) }
+                if (healedConfig != null) {
+                    healedLink = ConfigParserFactory.buildLink(healedConfig)
+                    // ذخیره تاریخچه...
+                } else { errorText = "No healthy path found." }
+                isHealing = false
+            }
         },
-        dismissButton = {
-            Button(onClick = onDeep) { Text("ترمیم کامل") }
+        isJsonInput = isJsonInput,
+        onQuickJson = {
+            // ترمیم سریع با خروجی JSON
+            showHealDialog = false
+            isHealing = true
+            healingProgressList = emptyList()
+            addProgress("شروع ترمیم سریع (JSON)...")
+            scope.launch {
+                val res = diagnosisResult!!
+                val healedConfig = Diagnostician.healConfig(activity, res.config, Diagnostician.HealMode.QUICK) { p -> addProgress(p) }
+                if (healedConfig != null) {
+                    healedJson = JsonConfigBuilder.buildJsonFromConfig(healedConfig)
+                    healedLink = ConfigParserFactory.buildLink(healedConfig) // برای نمایش همزمان
+                    // ذخیره تاریخچه...
+                } else { errorText = "No healthy path found." }
+                isHealing = false
+            }
+        },
+        onDeepJson = {
+            // ترمیم کامل با خروجی JSON
+            showHealDialog = false
+            isHealing = true
+            healingProgressList = emptyList()
+            addProgress("شروع ترمیم کامل (JSON)...")
+            scope.launch {
+                val res = diagnosisResult!!
+                val healedConfig = Diagnostician.healConfig(activity, res.config, Diagnostician.HealMode.DEEP) { p -> addProgress(p) }
+                if (healedConfig != null) {
+                    healedJson = JsonConfigBuilder.buildJsonFromConfig(healedConfig)
+                    healedLink = ConfigParserFactory.buildLink(healedConfig)
+                    // ذخیره تاریخچه...
+                } else { errorText = "No healthy path found." }
+                isHealing = false
+            }
         }
     )
 }

@@ -197,10 +197,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (language == "FA") 
-                        "ابزار هوشمند تست، عیب‌یابی و ترمیم کانفیگ‌های VLESS، VMess و Trojan."
-                    else 
-                        "Smart tool to test, diagnose, and heal VLESS, VMess, and Trojan configs.",
+                    stringResource(R.string.about_desc),
                     fontSize = 12.sp,
                     color = subTextColor
                 )

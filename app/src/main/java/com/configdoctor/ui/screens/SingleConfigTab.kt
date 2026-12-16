@@ -35,6 +35,7 @@ import com.configdoctor.diagnose.DiagnosisResult
 import com.configdoctor.diagnose.Diagnostician
 import com.configdoctor.diagnose.OverallStatus
 import com.configdoctor.parser.ConfigParserFactory
+import com.configdoctor.parser.JsonConfigBuilder
 import com.configdoctor.ui.components.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -44,7 +45,8 @@ import kotlinx.coroutines.launch
 fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
     var link by remember { mutableStateOf("") }
     var diagnosisResult by remember { mutableStateOf<DiagnosisResult?>(null) }
-    var healedLink by remember { mutableStateOf<String?>(null) }
+    var healedOutput by remember { mutableStateOf<String?>(null) } // ← خروجی نهایی (VLESS یا JSON)
+    var outputFormat by remember { mutableStateOf("VLESS") } // ← فرمت خروجی
     var errorText by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var isHealing by remember { mutableStateOf(false) }
@@ -53,8 +55,8 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
     var showHistory by remember { mutableStateOf(false) }
     var showQrScanner by remember { mutableStateOf(false) }
     var showHealedQr by remember { mutableStateOf(false) }
+    var isJsonInput by remember { mutableStateOf(false) }
 
-    // 🔴 stateهای جدید برای Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -81,10 +83,9 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
         }
     }
 
-    // 🔴 Scaffold برای مدیریت Snackbar
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        containerColor = Color.Transparent // پس‌زمینه رو از Box بیرونی می‌گیره
+        containerColor = Color.Transparent
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -107,7 +108,7 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
                     OutlinedTextField(
                         value = link,
                         onValueChange = { link = it },
-                        placeholder = { Text("vless://...", color = subTextColor) },
+                        placeholder = { Text("vless://... یا JSON", color = subTextColor) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                         shape = RoundedCornerShape(12.dp),
@@ -135,9 +136,12 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
                         errorText = "Link is empty"
                         return@Button
                     }
+                    // تشخیص JSON بودن ورودی
+                    isJsonInput = link.trim().startsWith("{")
+                    
                     isLoading = true
                     diagnosisResult = null
-                    healedLink = null
+                    healedOutput = null
                     errorText = null
                     healingProgressList = emptyList()
                     scope.launch {
@@ -253,6 +257,7 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
                         }
                     }
 
+                    // کارت ترمیم حرفه‌ای
                     AnimatedVisibility(visible = isHealing) {
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -263,9 +268,7 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .background(Color(0xFF6C63FF).copy(alpha = 0.15f), CircleShape),
+                                        modifier = Modifier.size(40.dp).background(Color(0xFF6C63FF).copy(alpha = 0.15f), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Rounded.Build, contentDescription = null, tint = Color(0xFF6C63FF), modifier = Modifier.size(20.dp))
@@ -278,29 +281,26 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
                                     Spacer(modifier = Modifier.weight(1f))
                                     CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color(0xFF6C63FF), strokeWidth = 2.dp)
                                 }
-
                                 Spacer(modifier = Modifier.height(16.dp))
                                 HorizontalDivider(color = if (isDarkTheme) Color.White.copy(alpha = 0.1f) else Color.Gray.copy(alpha = 0.2f))
                                 Spacer(modifier = Modifier.height(12.dp))
-
                                 healingProgressList.takeLast(5).forEachIndexed { index, msg ->
                                     val isLast = index == healingProgressList.takeLast(5).lastIndex
                                     val icon = when {
                                         msg.contains("پورت") -> Icons.Rounded.SettingsEthernet
                                         msg.contains("IP") || msg.contains("کلودفلر") -> Icons.Rounded.Public
                                         msg.contains("MTU") -> Icons.Rounded.NetworkCheck
+                                        msg.contains("آپلود") -> Icons.Rounded.Upload
                                         msg.contains("پایداری") || msg.contains("Real Delay") -> Icons.Rounded.Speed
                                         msg.contains("✅") || msg.contains("بهتر") -> Icons.Rounded.CheckCircle
                                         else -> Icons.Rounded.ChevronLeft
                                     }
                                     val color = if (isLast) Color(0xFF6C63FF) else subTextColor
-
                                     Row(modifier = Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = msg,
-                                            fontSize = 12.sp,
+                                            text = msg, fontSize = 12.sp,
                                             color = if (isLast) textColor else subTextColor,
                                             fontWeight = if (isLast) FontWeight.Bold else FontWeight.Normal,
                                             lineHeight = 16.sp
@@ -313,8 +313,8 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
                 }
             }
 
-            // ─── لینک ترمیم شده (با دکمه QR و Snackbar جدید) ───
-            AnimatedVisibility(visible = healedLink != null) {
+            // لینک ترمیم شده (با نمایش فرمت انتخابی)
+            AnimatedVisibility(visible = healedOutput != null) {
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF1B5E20)),
@@ -325,30 +325,39 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
                             Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(stringResource(R.string.heal_success), fontWeight = FontWeight.Bold, color = Color.White)
+                            Spacer(modifier = Modifier.weight(1f))
+                            // نمایش فرمت خروجی
+                            Surface(
+                                color = Color.White.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    outputFormat,
+                                    fontSize = 10.sp,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Surface(color = Color.White.copy(alpha = 0.1f), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            SelectionContainer { Text(text = healedLink ?: "", fontSize = 12.sp, color = Color.White, modifier = Modifier.padding(8.dp)) }
+                            SelectionContainer { Text(text = healedOutput ?: "", fontSize = 12.sp, color = Color.White, modifier = Modifier.padding(8.dp)) }
                         }
                         
                         Spacer(modifier = Modifier.height(8.dp))
                         
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // 🔴 دکمه کپی با Snackbar
                             Button(
                                 onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("healed_link", healedLink))
-                                    // نمایش Snackbar با دکمه مشاهده
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("healed_output", healedOutput))
                                     scope.launch {
                                         val result = snackbarHostState.showSnackbar(
                                             message = "لینک کپی شد!",
                                             actionLabel = "مشاهده QR",
                                             duration = SnackbarDuration.Short
                                         )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            showHealedQr = true
-                                        }
+                                        if (result == SnackbarResult.ActionPerformed) showHealedQr = true
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
@@ -356,10 +365,9 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
                             ) {
                                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.copy_new_link), color = Color(0xFF1B5E20), fontWeight = FontWeight.Bold)
+                                Text("کپی", color = Color(0xFF1B5E20), fontWeight = FontWeight.Bold)
                             }
                             
-                            // دکمه QR
                             OutlinedButton(
                                 onClick = { showHealedQr = true },
                                 modifier = Modifier.weight(1f),
@@ -382,25 +390,70 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
         HealModeDialog(
             onDismiss = { showHealDialog = false },
             onQuick = {
-                showHealDialog = false; isHealing = true; healingProgressList = emptyList(); addProgress("شروع ترمیم سریع...")
+                // ترمیم سریع با خروجی VLESS
+                showHealDialog = false
+                isHealing = true
+                healingProgressList = emptyList()
+                outputFormat = "VLESS"
+                addProgress("شروع ترمیم سریع...")
                 scope.launch {
                     val res = diagnosisResult!!
                     val healedConfig = Diagnostician.healConfig(activity, res.config, Diagnostician.HealMode.QUICK) { p -> addProgress(p) }
                     if (healedConfig != null) {
-                        healedLink = ConfigParserFactory.buildLink(healedConfig)
-                        historyDao.insert(HistoryEntity(link = healedLink!!, timestamp = System.currentTimeMillis(), status = "HEALED", outputIp = res.outputIp, outputCountry = res.outputCountry, realDelayMs = res.realDelayMs, packetLossPercent = res.packetLoss?.lossPercent, jitterMs = res.packetLoss?.jitterMs, avgPingMs = res.packetLoss?.avgLatencyMs))
+                        healedOutput = ConfigParserFactory.buildLink(healedConfig)
+                        historyDao.insert(HistoryEntity(link = healedOutput!!, timestamp = System.currentTimeMillis(), status = "HEALED", outputIp = res.outputIp, outputCountry = res.outputCountry, realDelayMs = res.realDelayMs, packetLossPercent = res.packetLoss?.lossPercent, jitterMs = res.packetLoss?.jitterMs, avgPingMs = res.packetLoss?.avgLatencyMs))
                     } else { errorText = "No healthy path found." }
                     isHealing = false
                 }
             },
             onDeep = {
-                showHealDialog = false; isHealing = true; healingProgressList = emptyList(); addProgress("شروع ترمیم کامل...")
+                // ترمیم کامل با خروجی VLESS
+                showHealDialog = false
+                isHealing = true
+                healingProgressList = emptyList()
+                outputFormat = "VLESS"
+                addProgress("شروع ترمیم کامل...")
                 scope.launch {
                     val res = diagnosisResult!!
                     val healedConfig = Diagnostician.healConfig(activity, res.config, Diagnostician.HealMode.DEEP) { p -> addProgress(p) }
                     if (healedConfig != null) {
-                        healedLink = ConfigParserFactory.buildLink(healedConfig)
-                        historyDao.insert(HistoryEntity(link = healedLink!!, timestamp = System.currentTimeMillis(), status = "HEALED", outputIp = res.outputIp, outputCountry = res.outputCountry, realDelayMs = res.realDelayMs, packetLossPercent = res.packetLoss?.lossPercent, jitterMs = res.packetLoss?.jitterMs, avgPingMs = res.packetLoss?.avgLatencyMs))
+                        healedOutput = ConfigParserFactory.buildLink(healedConfig)
+                        historyDao.insert(HistoryEntity(link = healedOutput!!, timestamp = System.currentTimeMillis(), status = "HEALED", outputIp = res.outputIp, outputCountry = res.outputCountry, realDelayMs = res.realDelayMs, packetLossPercent = res.packetLoss?.lossPercent, jitterMs = res.packetLoss?.jitterMs, avgPingMs = res.packetLoss?.avgLatencyMs))
+                    } else { errorText = "No healthy path found." }
+                    isHealing = false
+                }
+            },
+            isJsonInput = isJsonInput,
+            onQuickJson = {
+                // ترمیم سریع با خروجی JSON
+                showHealDialog = false
+                isHealing = true
+                healingProgressList = emptyList()
+                outputFormat = "JSON"
+                addProgress("شروع ترمیم سریع (JSON)...")
+                scope.launch {
+                    val res = diagnosisResult!!
+                    val healedConfig = Diagnostician.healConfig(activity, res.config, Diagnostician.HealMode.QUICK) { p -> addProgress(p) }
+                    if (healedConfig != null) {
+                        healedOutput = JsonConfigBuilder.buildJsonFromConfig(healedConfig)
+                        historyDao.insert(HistoryEntity(link = healedOutput!!, timestamp = System.currentTimeMillis(), status = "HEALED", outputIp = res.outputIp, outputCountry = res.outputCountry, realDelayMs = res.realDelayMs, packetLossPercent = res.packetLoss?.lossPercent, jitterMs = res.packetLoss?.jitterMs, avgPingMs = res.packetLoss?.avgLatencyMs))
+                    } else { errorText = "No healthy path found." }
+                    isHealing = false
+                }
+            },
+            onDeepJson = {
+                // ترمیم کامل با خروجی JSON
+                showHealDialog = false
+                isHealing = true
+                healingProgressList = emptyList()
+                outputFormat = "JSON"
+                addProgress("شروع ترمیم کامل (JSON)...")
+                scope.launch {
+                    val res = diagnosisResult!!
+                    val healedConfig = Diagnostician.healConfig(activity, res.config, Diagnostician.HealMode.DEEP) { p -> addProgress(p) }
+                    if (healedConfig != null) {
+                        healedOutput = JsonConfigBuilder.buildJsonFromConfig(healedConfig)
+                        historyDao.insert(HistoryEntity(link = healedOutput!!, timestamp = System.currentTimeMillis(), status = "HEALED", outputIp = res.outputIp, outputCountry = res.outputCountry, realDelayMs = res.realDelayMs, packetLossPercent = res.packetLoss?.lossPercent, jitterMs = res.packetLoss?.jitterMs, avgPingMs = res.packetLoss?.avgLatencyMs))
                     } else { errorText = "No healthy path found." }
                     isHealing = false
                 }
@@ -415,9 +468,9 @@ fun SingleConfigTab(activity: MainActivity, isDarkTheme: Boolean) {
         })
     }
 
-    if (showHealedQr && healedLink != null) {
+    if (showHealedQr && healedOutput != null) {
         QrCodeGeneratorDialog(
-            link = healedLink!!,
+            link = healedOutput!!,
             onDismiss = { showHealedQr = false }
         )
     }

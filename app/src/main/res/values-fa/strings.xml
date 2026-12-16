@@ -49,6 +49,7 @@
     <string name="version">نسخه %1$s</string>
     <string name="developer">توسعه‌دهنده</string>
     <string name="loading">در حال بارگذاری...</string>
+    <string name="about_desc">ابزار هوشمند تست، عیب‌یابی و ترمیم کانفیگ‌های VLESS، VMess، Trojan، Shadowsocks و JSON.</string>
 
     <!-- Batch Tab -->
     <string name="sub_link">لینک ساب (https://...)</string>
