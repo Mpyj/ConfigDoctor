@@ -4,9 +4,7 @@ import com.configdoctor.model.VlessConfig
 import org.json.JSONObject
 
 object JsonConfigParser : ConfigParser {
-    override fun canParse(link: String): Boolean {
-        return link.trim().startsWith("{")
-    }
+    override fun canParse(link: String): Boolean = link.trim().startsWith("{")
 
     override fun parse(link: String): Result<VlessConfig> {
         return try {
@@ -14,7 +12,6 @@ object JsonConfigParser : ConfigParser {
             val outbounds = root.optJSONArray("outbounds")
                 ?: return Result.failure(IllegalArgumentException("No outbounds found"))
 
-            // اولین outbound که protocol داره رو پیدا کن
             var targetOutbound: JSONObject? = null
             for (i in 0 until outbounds.length()) {
                 val outbound = outbounds.getJSONObject(i)
@@ -33,47 +30,41 @@ object JsonConfigParser : ConfigParser {
             val settings = targetOutbound.optJSONObject("settings")
             val streamSettings = targetOutbound.optJSONObject("streamSettings")
 
-            // استخراج آدرس و پورت
             var address = ""
             var port = 443
             var uuid = ""
             var flow: String? = null
 
-            when (protocol) {
-                "vless", "vmess" -> {
-                    val vnext = settings?.optJSONArray("vnext")
-                    if (vnext != null && vnext.length() > 0) {
-                        val server = vnext.getJSONObject(0)
-                        address = server.optString("address", "")
-                        port = server.optInt("port", 443)
-                        val users = server.optJSONArray("users")
-                        if (users != null && users.length() > 0) {
-                            val user = users.getJSONObject(0)
-                            uuid = user.optString("id", "")
-                            flow = user.optString("flow", null)
-                        }
-                    }
+            // 🔴 فرمت ۱: vnext (Xray/sing-box استاندارد)
+            val vnext = settings?.optJSONArray("vnext")
+            if (vnext != null && vnext.length() > 0) {
+                val server = vnext.getJSONObject(0)
+                address = server.optString("address", "")
+                port = server.optInt("port", 443)
+                val users = server.optJSONArray("users")
+                if (users != null && users.length() > 0) {
+                    val user = users.getJSONObject(0)
+                    uuid = user.optString("id", "")
+                    flow = user.optString("flow", null)
                 }
-                "trojan" -> {
-                    val servers = settings?.optJSONArray("servers")
-                    if (servers != null && servers.length() > 0) {
-                        val server = servers.getJSONObject(0)
-                        address = server.optString("address", "")
-                        port = server.optInt("port", 443)
-                        val users = server.optJSONArray("users")
-                        if (users != null && users.length() > 0) {
-                            uuid = users.getJSONObject(0).optString("password", "")
-                        }
-                    }
-                }
-                "shadowsocks" -> {
-                    val servers = settings?.optJSONArray("servers")
-                    if (servers != null && servers.length() > 0) {
-                        val server = servers.getJSONObject(0)
-                        address = server.optString("address", "")
-                        port = server.optInt("port", 443)
-                        uuid = server.optString("password", "")
-                    }
+            }
+
+            // 🔴 فرمت ۲: settings مستقیم (مثل JSON که تو فرستادی)
+            if (address.isBlank()) {
+                address = settings?.optString("address", "") ?: ""
+                port = settings?.optInt("port", 443) ?: 443
+                uuid = settings?.optString("id", "") ?: ""
+                flow = settings?.optString("flow", null)
+            }
+
+            // 🔴 فرمت ۳: servers (Trojan/Shadowsocks)
+            if (address.isBlank()) {
+                val servers = settings?.optJSONArray("servers")
+                if (servers != null && servers.length() > 0) {
+                    val server = servers.getJSONObject(0)
+                    address = server.optString("address", "")
+                    port = server.optInt("port", 443)
+                    uuid = server.optString("password", "")
                 }
             }
 
@@ -81,7 +72,6 @@ object JsonConfigParser : ConfigParser {
                 return Result.failure(IllegalArgumentException("Incomplete outbound config"))
             }
 
-            // استخراج streamSettings
             val networkType = streamSettings?.optString("network", "tcp") ?: "tcp"
             val security = streamSettings?.optString("security", "none") ?: "none"
 
@@ -95,7 +85,8 @@ object JsonConfigParser : ConfigParser {
             val fingerprint = tlsSettings?.optString("fingerprint", null)
                 ?: realitySettings?.optString("fingerprint", null)
 
-            val host = wsSettings?.optJSONObject("headers")?.optString("Host", null)
+            val host = wsSettings?.optString("host", null)
+                ?: wsSettings?.optJSONObject("headers")?.optString("Host", null)
                 ?: grpcSettings?.optString("authority", null)
             val path = wsSettings?.optString("path", null)
                 ?: grpcSettings?.optString("serviceName", null)
@@ -132,7 +123,6 @@ object JsonConfigParser : ConfigParser {
     }
 
     override fun buildLink(config: VlessConfig): String {
-        // برای ساخت لینک از JSON، از VlessParser استفاده می‌کنیم
         return VlessParser.buildLink(config)
     }
 }

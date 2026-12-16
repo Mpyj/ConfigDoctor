@@ -45,6 +45,7 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
 
     val cardBg = if (isDarkTheme) Color(0xFF16213E) else Color.White
     val textColor = if (isDarkTheme) Color(0xFFE0E0E0) else Color.DarkGray
+    val subTextColor = if (isDarkTheme) Color.White.copy(alpha = 0.6f) else Color.Gray
 
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -82,6 +83,49 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
                     }
                 }
 
+                // 🔴 نمایش MTU
+                if (res.mtu != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.SettingsEthernet, contentDescription = null, tint = Color(0xFF009688), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("MTU بهینه:", fontSize = 12.sp, color = subTextColor)
+                        Spacer(Modifier.width(4.dp))
+                        Text("${res.mtu}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF009688))
+                    }
+                }
+
+                // 🔴 نمایش DNS پیشنهادی
+                if (res.bestDns != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Dns, contentDescription = null, tint = Color(0xFF8BC34A), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("بهترین DNS:", fontSize = 12.sp, color = subTextColor)
+                        Spacer(Modifier.width(4.dp))
+                        Text("${res.bestDns.name} (${res.bestDns.latencyMs}ms)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8BC34A))
+                    }
+                }
+
+                // 🔴 نمایش سرعت آپلود
+                if (res.uploadSpeedMbps != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Upload, contentDescription = null, tint = Color(0xFF2196F3), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("سرعت آپلود:", fontSize = 12.sp, color = subTextColor)
+                        Spacer(Modifier.width(4.dp))
+                        Text("${"%.1f".format(res.uploadSpeedMbps)} Mbps", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2196F3))
+                    }
+                }
+
+                // هشدار Fragment
                 if (res.needsFragment) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -119,6 +163,7 @@ fun StatusCard(res: DiagnosisResult, isDarkTheme: Boolean) {
                     }
                 }
 
+                // SNI پیشنهادی
                 if (res.suggestedSni != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

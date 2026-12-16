@@ -192,7 +192,7 @@ fun SettingsScreen(
                     Column {
                         Text("Config Doctor", fontWeight = FontWeight.Bold)
                         // 👇 نسخه اینجا آپدیت شد
-                        Text("v1.1.0", fontSize = 12.sp, color = subTextColor)
+                        Text("v1.2.0", fontSize = 12.sp, color = subTextColor)
                     }
                 }
                 Spacer(Modifier.height(8.dp))

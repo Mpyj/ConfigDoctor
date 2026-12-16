@@ -19,5 +19,5 @@ data class VlessConfig(
     val alpn: String? = null,
     val cs: String? = null,
     val remark: String? = null,
-    val method: String? = null // ← جدید: برای Shadowsocks
+    val method: String? = null
 )
