@@ -128,13 +128,11 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                     progress = 0f
                     testingPhase = "در حال تست..."
                     scope.launch {
-                        for (i in 1..100) {
-                            progress = i / 100f
-                            kotlinx.coroutines.delay(50)
+                        result = SpeedTester.testSpeed { p, phase ->
+                            progress = p
+                            testingPhase = phase
                         }
-                        result = SpeedTester.testSpeed()
                         isTesting = false
-                        testingPhase = ""
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
