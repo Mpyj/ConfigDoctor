@@ -50,7 +50,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(padding).padding(24.dp).fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // ─── دکمه تست گرد ───
+            // دکمه تست گرد
             Box(
                 modifier = Modifier
                     .size(160.dp)
@@ -63,12 +63,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Rounded.Speed,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(48.dp)
-                    )
+                    Icon(Icons.Rounded.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(
                         if (isTesting) testingPhase else stringResource(R.string.speed_test_start),
@@ -81,7 +76,6 @@ fun SpeedTestScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(32.dp))
 
-            // ─── نوار پیشرفت ───
             if (isTesting) {
                 LinearProgressIndicator(
                     progress = { animatedProgress },
@@ -95,30 +89,48 @@ fun SpeedTestScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(32.dp))
 
-            // ─── کارت نتیجه ───
             if (result != null) {
-                ResultCard(
-                    title = stringResource(R.string.speed_test_download),
-                    value = result?.downloadMbps,
-                    icon = Icons.Rounded.Download,
-                    color = Color(0xFF4CAF50),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ResultCard(
+                        title = stringResource(R.string.speed_test_download),
+                        value = result?.downloadMbps,
+                        icon = Icons.Rounded.Download,
+                        color = Color(0xFF4CAF50),
+                        modifier = Modifier.weight(1f)
+                    )
+                    ResultCard(
+                        title = stringResource(R.string.speed_test_upload),
+                        value = result?.uploadMbps,
+                        icon = Icons.Rounded.Upload,
+                        color = Color(0xFF2196F3),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                result?.pingMs?.let { ping ->
+                    ResultCard(
+                        title = "پینگ",
+                        value = ping.toFloat(),
+                        icon = Icons.Rounded.NetworkCheck,
+                        color = Color(0xFFFF9800),
+                        modifier = Modifier.fillMaxWidth(),
+                        unit = "ms"
+                    )
+                }
             }
 
             Spacer(Modifier.weight(1f))
 
-            // ─── دکمه پایین ───
             Button(
                 onClick = {
                     isTesting = true
                     result = null
                     progress = 0f
-                    testingPhase = "در حال دانلود..."
+                    testingPhase = "در حال تست..."
                     scope.launch {
                         for (i in 1..100) {
                             progress = i / 100f
-                            kotlinx.coroutines.delay(20)
+                            kotlinx.coroutines.delay(50)
                         }
                         result = SpeedTester.testSpeed()
                         isTesting = false
@@ -146,7 +158,8 @@ private fun ResultCard(
     value: Float?,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     color: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    unit: String = "Mbps"
 ) {
     Card(
         modifier = modifier,
@@ -168,7 +181,7 @@ private fun ResultCard(
                 fontWeight = FontWeight.Bold,
                 color = color
             )
-            Text(stringResource(R.string.speed_test_mbps), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            Text(unit, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         }
     }
 }

@@ -35,7 +35,6 @@ object JsonConfigParser : ConfigParser {
             var uuid = ""
             var flow: String? = null
 
-            // 🔴 فرمت ۱: vnext (Xray/sing-box استاندارد)
             val vnext = settings?.optJSONArray("vnext")
             if (vnext != null && vnext.length() > 0) {
                 val server = vnext.getJSONObject(0)
@@ -49,7 +48,6 @@ object JsonConfigParser : ConfigParser {
                 }
             }
 
-            // 🔴 فرمت ۲: settings مستقیم (مثل JSON که تو فرستادی)
             if (address.isBlank()) {
                 address = settings?.optString("address", "") ?: ""
                 port = settings?.optInt("port", 443) ?: 443
@@ -57,7 +55,6 @@ object JsonConfigParser : ConfigParser {
                 flow = settings?.optString("flow", null)
             }
 
-            // 🔴 فرمت ۳: servers (Trojan/Shadowsocks)
             if (address.isBlank()) {
                 val servers = settings?.optJSONArray("servers")
                 if (servers != null && servers.length() > 0) {
@@ -94,6 +91,11 @@ object JsonConfigParser : ConfigParser {
             val publicKey = realitySettings?.optString("publicKey", null)
             val shortId = realitySettings?.optString("shortId", null)
 
+            // 🔴 خواندن remark از ریشه JSON (اولویت اول)، اگه نبود از tag
+            val remark = root.optString("remarks", null)?.takeIf { it.isNotBlank() }
+                ?: targetOutbound.optString("tag", null)?.takeIf { it.isNotBlank() }
+                ?: "Config_Doctor_Healed"
+
             val config = VlessConfig(
                 rawLink = link,
                 protocol = protocol,
@@ -112,7 +114,7 @@ object JsonConfigParser : ConfigParser {
                 fm = null,
                 alpn = null,
                 cs = null,
-                remark = targetOutbound.optString("tag", null),
+                remark = remark,
                 method = null
             )
 
