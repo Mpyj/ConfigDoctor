@@ -8,29 +8,63 @@ object JsonConfigBuilder {
     fun buildJsonFromConfig(config: VlessConfig): String {
         val root = JSONObject()
 
-        // ساخت outbound
-        val outbound = JSONObject()
-        outbound.put("protocol", config.protocol)
-        outbound.put("tag", config.remark ?: "proxy")
+        // ─── DNS (ساده) ───
+        val dns = JSONObject()
+        dns.put("tag", "dns-module")
+        val dnsServers = JSONArray()
+        dnsServers.put("https://8.8.8.8/dns-query")
+        dns.put("servers", dnsServers)
+        root.put("dns", dns)
+
+        // ─── Inbounds ───
+        val inbounds = JSONArray()
+
+        val socksInbound = JSONObject()
+        socksInbound.put("listen", "127.0.0.1")
+        socksInbound.put("port", 10808)
+        socksInbound.put("protocol", "socks")
+        val socksSettings = JSONObject()
+        socksSettings.put("auth", "noauth")
+        socksSettings.put("udp", true)
+        socksInbound.put("settings", socksSettings)
+        socksInbound.put("tag", "socks")
+        inbounds.put(socksInbound)
+
+        val tunInbound = JSONObject()
+        tunInbound.put("protocol", "tun")
+        val tunSettings = JSONObject()
+        tunSettings.put("mtu", 1500)
+        tunSettings.put("name", "xray0")
+        tunInbound.put("settings", tunSettings)
+        tunInbound.put("tag", "tun")
+        inbounds.put(tunInbound)
+
+        root.put("inbounds", inbounds)
+
+        // ─── Log ───
+        val log = JSONObject()
+        log.put("loglevel", "warning")
+        root.put("log", log)
+
+        // ─── Outbounds ───
+        val outbounds = JSONArray()
+
+        val proxyOutbound = JSONObject()
+        proxyOutbound.put("protocol", config.protocol)
+        proxyOutbound.put("tag", "proxy")
 
         val settings = JSONObject()
         settings.put("address", config.address)
         settings.put("port", config.port)
         settings.put("id", config.uuid)
         settings.put("encryption", "none")
-
-        // اضافه کردن flow اگه بود
-        if (!config.flow.isNullOrBlank()) {
-            settings.put("flow", config.flow)
-        }
-
-        outbound.put("settings", settings)
+        if (!config.flow.isNullOrBlank()) settings.put("flow", config.flow)
+        proxyOutbound.put("settings", settings)
 
         val streamSettings = JSONObject()
         streamSettings.put("network", config.networkType)
         streamSettings.put("security", config.security)
 
-        // TLS settings
         if (config.security == "tls" || config.security == "reality") {
             val tlsSettings = JSONObject()
             config.sni?.let { tlsSettings.put("serverName", it) }
@@ -39,7 +73,6 @@ object JsonConfigBuilder {
             streamSettings.put("tlsSettings", tlsSettings)
         }
 
-        // WS settings
         if (config.networkType == "ws") {
             val wsSettings = JSONObject()
             config.path?.let { wsSettings.put("path", it) }
@@ -47,7 +80,6 @@ object JsonConfigBuilder {
             streamSettings.put("wsSettings", wsSettings)
         }
 
-        // gRPC settings
         if (config.networkType == "grpc") {
             val grpcSettings = JSONObject()
             config.host?.let { grpcSettings.put("authority", it) }
@@ -55,12 +87,74 @@ object JsonConfigBuilder {
             streamSettings.put("grpcSettings", grpcSettings)
         }
 
-        outbound.put("streamSettings", streamSettings)
+        proxyOutbound.put("streamSettings", streamSettings)
+        outbounds.put(proxyOutbound)
 
-        // ساخت آرایه outbounds
-        val outbounds = JSONArray()
-        outbounds.put(outbound)
+        val directOutbound = JSONObject()
+        directOutbound.put("protocol", "freedom")
+        directOutbound.put("tag", "direct")
+        outbounds.put(directOutbound)
+
+        val blockOutbound = JSONObject()
+        blockOutbound.put("protocol", "blackhole")
+        blockOutbound.put("tag", "block")
+        outbounds.put(blockOutbound)
+
+        val dnsOutbound = JSONObject()
+        dnsOutbound.put("protocol", "dns")
+        val dnsOutSettings = JSONObject()
+        dnsOutSettings.put("userLevel", 12)
+        dnsOutbound.put("settings", dnsOutSettings)
+        dnsOutbound.put("tag", "dns-out")
+        outbounds.put(dnsOutbound)
+
         root.put("outbounds", outbounds)
+
+        // ─── Policy ───
+        val policy = JSONObject()
+        val levels = JSONObject()
+        val level0 = JSONObject()
+        level0.put("downlinkOnly", 0)
+        level0.put("uplinkOnly", 0)
+        levels.put("0", level0)
+        val level12 = JSONObject()
+        level12.put("connIdle", 12)
+        level12.put("downlinkOnly", 0)
+        level12.put("uplinkOnly", 0)
+        levels.put("12", level12)
+        policy.put("levels", levels)
+        root.put("policy", policy)
+
+        // ─── Routing ───
+        val routing = JSONObject()
+        routing.put("domainStrategy", "AsIs")
+        val rules = JSONArray()
+
+        val dnsRule = JSONObject()
+        dnsRule.put("type", "field")
+        dnsRule.put("inboundTag", JSONArray().put("tun"))
+        dnsRule.put("outboundTag", "dns-out")
+        dnsRule.put("port", "53")
+        rules.put(dnsRule)
+
+        val dnsRule2 = JSONObject()
+        dnsRule2.put("type", "field")
+        dnsRule2.put("inboundTag", JSONArray().put("socks"))
+        dnsRule2.put("outboundTag", "dns-out")
+        dnsRule2.put("port", "53")
+        rules.put(dnsRule2)
+
+        val privateRule = JSONObject()
+        privateRule.put("type", "field")
+        privateRule.put("ip", JSONArray().put("geoip:private"))
+        privateRule.put("outboundTag", "direct")
+        rules.put(privateRule)
+
+        routing.put("rules", rules)
+        root.put("routing", routing)
+
+        // ─── Remark ───
+        root.put("remarks", config.remark ?: "Config_Doctor_Healed")
 
         return root.toString(2)
     }

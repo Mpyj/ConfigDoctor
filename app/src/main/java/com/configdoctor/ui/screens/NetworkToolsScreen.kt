@@ -33,14 +33,16 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
     var target by remember { mutableStateOf("") }
     var portText by remember { mutableStateOf("443") }
     var isLoading by remember { mutableStateOf(false) }
-    
+
     var resolvedIp by remember { mutableStateOf<String?>(null) }
+    var allIps by remember { mutableStateOf<List<String>>(emptyList()) }
     var pingResult by remember { mutableStateOf<Long?>(null) }
     var portResult by remember { mutableStateOf<Boolean?>(null) }
     var httpCode by remember { mutableStateOf<Int?>(null) }
     var httpDesc by remember { mutableStateOf<String?>(null) }
+    var responseTimeMs by remember { mutableStateOf<Long?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
-    
+
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -69,7 +71,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.network_tools_info), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Spacer(Modifier.height(12.dp))
-                    
+
                     OutlinedTextField(
                         value = target,
                         onValueChange = { target = it },
@@ -78,9 +80,9 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
                     )
-                    
+
                     Spacer(Modifier.height(8.dp))
-                    
+
                     OutlinedTextField(
                         value = portText,
                         onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
@@ -97,51 +99,52 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                     Button(
                         onClick = {
                             if (target.isBlank()) {
-                                errorText = "Address is empty" // این خط با stringResource تو UI مدیریت میشه
+                                errorText = "Address is empty"
                                 return@Button
                             }
-                            
                             isLoading = true
                             errorText = null
                             resolvedIp = null
+                            allIps = emptyList()
                             pingResult = null
                             portResult = null
                             httpCode = null
                             httpDesc = null
-                            
+                            responseTimeMs = null
+
                             scope.launch {
                                 try {
-                                    val ip = withContext(Dispatchers.IO) {
+                                    val addresses = withContext(Dispatchers.IO) {
                                         try {
-                                            val addresses = InetAddress.getAllByName(target)
-                                            val ipv4 = addresses.firstOrNull { it is Inet4Address }
-                                            (ipv4 ?: addresses.firstOrNull())?.hostAddress
-                                        } catch (e: Exception) { null }
+                                            InetAddress.getAllByName(target).mapNotNull { it.hostAddress }
+                                        } catch (e: Exception) { emptyList() }
                                     }
-                                    
-                                    resolvedIp = ip
-                                    
-                                    if (ip != null) {
+                                    if (addresses.isNotEmpty()) {
+                                        val ipv4 = addresses.firstOrNull { it.contains(".") }
+                                        resolvedIp = ipv4 ?: addresses.first()
+                                        allIps = addresses
+                                    } else {
+                                        errorText = "DNS failed"
+                                    }
+
+                                    if (resolvedIp != null) {
                                         val port = if (portText.isBlank()) 443 else portText.toIntOrNull() ?: 443
-                                        
                                         val start = System.currentTimeMillis()
                                         val isPortOpen = withContext(Dispatchers.IO) {
                                             try {
                                                 Socket().use { socket ->
-                                                    socket.connect(java.net.InetSocketAddress(ip, port), 3000)
+                                                    socket.connect(java.net.InetSocketAddress(resolvedIp, port), 3000)
                                                     true
                                                 }
                                             } catch (e: Exception) { false }
                                         }
-                                        
                                         portResult = isPortOpen
-                                        
+
                                         if (isPortOpen) {
                                             pingResult = System.currentTimeMillis() - start
-                                            
                                             val scheme = if (port == 443) "https" else "http"
                                             val testUrl = "$scheme://$target"
-                                            
+                                            val httpStart = System.currentTimeMillis()
                                             val (code, desc) = withContext(Dispatchers.IO) {
                                                 try {
                                                     val url = URL(testUrl)
@@ -152,18 +155,18 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                                                     conn.instanceFollowRedirects = false
                                                     val resCode = conn.responseCode
                                                     conn.disconnect()
-                                                    Pair(resCode, resCode)
+                                                    Pair(resCode, getHttpDescription(resCode))
                                                 } catch (e: Exception) {
-                                                    Pair(-1, -1)
+                                                    Pair(-1, "HTTP Connection Failed")
                                                 }
                                             }
                                             httpCode = code
+                                            httpDesc = desc
+                                            responseTimeMs = System.currentTimeMillis() - httpStart
                                         }
-                                    } else {
-                                        errorText = "DNS failed" // مدیریت در UI
                                     }
                                 } catch (e: Exception) {
-                                    errorText = "Error" // مدیریت در UI
+                                    errorText = "Error: ${e.message}"
                                 }
                                 isLoading = false
                             }
@@ -182,20 +185,18 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
 
             errorText?.let {
-                // برای پیام‌های خطا از stringResource استفاده می‌کنیم
-                val errorMsg = when(it) {
-                    "Address is empty" -> stringResource(R.string.network_tools_error_empty)
-                    "DNS failed" -> stringResource(R.string.network_tools_error_dns)
-                    else -> it
-                }
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-                    Text(errorMsg, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(16.dp))
+                    Text(it, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(16.dp))
                 }
                 Spacer(Modifier.height(16.dp))
             }
 
             resolvedIp?.let {
                 ResultCard(stringResource(R.string.network_tools_resolved_ip), it, Icons.Rounded.Public, Color(0xFF2196F3))
+                Spacer(Modifier.height(8.dp))
+            }
+            if (allIps.size > 1) {
+                ResultCard("All IPs", allIps.joinToString(", "), Icons.Rounded.Public, Color(0xFF2196F3))
                 Spacer(Modifier.height(8.dp))
             }
             pingResult?.let {
@@ -221,7 +222,6 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                 }
                 ResultCard(stringResource(R.string.network_tools_http_code), "$code", Icons.Rounded.Http, statusColor)
                 Spacer(Modifier.height(8.dp))
-                
                 val descRes = when {
                     code in 200..299 -> R.string.http_200
                     code in 300..399 -> R.string.http_300
@@ -239,8 +239,27 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                 } else {
                     Text(stringResource(R.string.http_unknown, code), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontWeight = FontWeight.Medium)
                 }
+                Spacer(Modifier.height(8.dp))
+            }
+            responseTimeMs?.let {
+                ResultCard("Response Time", "$it ms", Icons.Rounded.Timer, Color(0xFF9C27B0))
             }
         }
+    }
+}
+
+fun getHttpDescription(code: Int): String {
+    return when {
+        code in 200..299 -> "✅ Success: Site is reachable and responded."
+        code in 300..399 -> "↪️ Redirect: Site is forwarding to another address."
+        code == 400 -> "❌ Bad Request: Issue with the request sent."
+        code == 401 -> "🔒 Unauthorized: Authentication required."
+        code == 403 -> "🚫 Forbidden: Access to this content is blocked (Likely filtered)."
+        code == 404 -> "❓ Not Found: Page does not exist."
+        code == 429 -> "⏳ Too Many Requests: Bot detected."
+        code in 500..599 -> "🔥 Server Error: The target server has an issue."
+        code == -1 -> "🔌 HTTP Connection Failed (Site may block HTTP)."
+        else -> "Unknown Code: $code"
     }
 }
 

@@ -10,67 +10,102 @@ import java.net.URL
 data class SpeedResult(
     val downloadMbps: Float?,
     val uploadMbps: Float?,
+    val serverUsed: String?,
     val error: String? = null
 )
 
 object SpeedTester {
+    // لیست سرورها (اولویت از اول به آخر)
+    private val downloadServers = listOf(
+        "https://speed.cloudflare.com/__down?bytes=5000000",
+        "https://testmy.net/dl?size=5000000",
+        "https://proof.ovh.net/files/5Mb.dat"
+    )
+    private val uploadServers = listOf(
+        "https://speed.cloudflare.com/__up",
+        "https://testmy.net/upload"
+    )
+
     suspend fun testSpeed(): SpeedResult = withContext(Dispatchers.IO) {
         var downloadMbps: Float? = null
         var uploadMbps: Float? = null
-        var errorMsg: String? = null
+        var serverUsed: String? = null
+        var lastError: String? = null
 
-        try {
-            // ─── تست دانلود (۱ مگابایت) ───
-            val downloadStart = System.currentTimeMillis()
-            val downloadUrl = URL("https://speed.cloudflare.com/__down?bytes=1000000")
-            val dlConn = downloadUrl.openConnection() as HttpURLConnection
-            dlConn.connectTimeout = 10000
-            dlConn.readTimeout = 15000
-            
-            if (dlConn.responseCode == 200) {
-                val input = BufferedInputStream(dlConn.inputStream)
-                val buffer = ByteArray(8192)
-                var bytesRead: Int
-                var totalBytes = 0L
-                while (input.read(buffer).also { bytesRead = it } != -1) {
-                    totalBytes += bytesRead
-                }
-                input.close()
-                val timeMs = System.currentTimeMillis() - downloadStart
-                if (timeMs > 0) {
-                    downloadMbps = (totalBytes * 8f / 1000000f) / (timeMs / 1000f)
-                }
-            }
-            dlConn.disconnect()
+        // ─── تست دانلود (۵ مگابایت) ───
+        for (urlStr in downloadServers) {
+            try {
+                val url = URL(urlStr)
+                val conn = url.openConnection() as HttpURLConnection
+                conn.connectTimeout = 10000
+                conn.readTimeout = 20000
+                conn.requestMethod = "GET"
 
-            // ─── تست آپلود (۱ مگابایت) ───
-            val uploadStart = System.currentTimeMillis()
-            val uploadUrl = URL("https://speed.cloudflare.com/__up")
-            val ulConn = uploadUrl.openConnection() as HttpURLConnection
-            ulConn.requestMethod = "POST"
-            ulConn.doOutput = true
-            ulConn.connectTimeout = 10000
-            ulConn.readTimeout = 15000
-            ulConn.setFixedLengthStreamingMode(1000000)
-            
-            val uploadData = ByteArray(1000000)
-            val output: OutputStream = ulConn.outputStream
-            output.write(uploadData)
-            output.flush()
-            output.close()
-            
-            if (ulConn.responseCode in 200..299) {
-                val timeMs = System.currentTimeMillis() - uploadStart
-                if (timeMs > 0) {
-                    uploadMbps = (1000000L * 8f / 1000000f) / (timeMs / 1000f)
+                if (conn.responseCode == 200) {
+                    val start = System.currentTimeMillis()
+                    val input = BufferedInputStream(conn.inputStream)
+                    val buffer = ByteArray(8192)
+                    var totalBytes = 0L
+                    var bytesRead: Int
+                    while (input.read(buffer).also { bytesRead = it } != -1) {
+                        totalBytes += bytesRead
+                    }
+                    input.close()
+                    val timeMs = System.currentTimeMillis() - start
+                    conn.disconnect()
+
+                    if (timeMs > 0) {
+                        downloadMbps = (totalBytes * 8f / 1_000_000f) / (timeMs / 1000f)
+                        serverUsed = urlStr
+                        break // موفق شد، از بقیه صرف‌نظر کن
+                    }
+                } else {
+                    conn.disconnect()
                 }
+            } catch (e: Exception) {
+                lastError = e.message
             }
-            ulConn.disconnect()
-            
-        } catch (e: Exception) {
-            errorMsg = e.message
         }
 
-        return@withContext SpeedResult(downloadMbps, uploadMbps, errorMsg)
+        // ─── تست آپلود (۵ مگابایت) ───
+        for (urlStr in uploadServers) {
+            try {
+                val url = URL(urlStr)
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 10000
+                conn.readTimeout = 20000
+                conn.setFixedLengthStreamingMode(5_000_000)
+                conn.setRequestProperty("Content-Type", "application/octet-stream")
+
+                val start = System.currentTimeMillis()
+                val output: OutputStream = conn.outputStream
+                val buffer = ByteArray(8192)
+                var remaining = 5_000_000
+                while (remaining > 0) {
+                    val toWrite = minOf(buffer.size, remaining)
+                    output.write(buffer, 0, toWrite)
+                    remaining -= toWrite
+                }
+                output.flush()
+                output.close()
+
+                if (conn.responseCode in 200..299) {
+                    val timeMs = System.currentTimeMillis() - start
+                    conn.disconnect()
+                    if (timeMs > 0) {
+                        uploadMbps = (5_000_000L * 8f / 1_000_000f) / (timeMs / 1000f)
+                        break
+                    }
+                } else {
+                    conn.disconnect()
+                }
+            } catch (e: Exception) {
+                lastError = e.message
+            }
+        }
+
+        return@withContext SpeedResult(downloadMbps, uploadMbps, serverUsed, lastError)
     }
 }

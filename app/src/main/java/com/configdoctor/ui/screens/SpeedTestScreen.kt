@@ -29,6 +29,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
     var isTesting by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<SpeedResult?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
+    var testingPhase by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     val animatedProgress by animateFloatAsState(targetValue = progress, label = "speed_progress")
@@ -49,7 +50,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(padding).padding(24.dp).fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // دکمه تست گرد
+            // ─── دکمه تست گرد ───
             Box(
                 modifier = Modifier
                     .size(160.dp)
@@ -62,19 +63,25 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+                    Icon(
+                        Icons.Rounded.Speed,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(48.dp)
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (isTesting) stringResource(R.string.speed_test_testing) else stringResource(R.string.speed_test_start),
+                        if (isTesting) testingPhase else stringResource(R.string.speed_test_start),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 14.sp
                     )
                 }
             }
 
             Spacer(Modifier.height(32.dp))
 
+            // ─── نوار پیشرفت ───
             if (isTesting) {
                 LinearProgressIndicator(
                     progress = { animatedProgress },
@@ -82,10 +89,13 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                     color = Color(0xFF6C63FF),
                     trackColor = Color(0xFF6C63FF).copy(alpha = 0.2f)
                 )
+                Spacer(Modifier.height(8.dp))
+                Text(testingPhase, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
             }
 
             Spacer(Modifier.height(32.dp))
 
+            // ─── کارت‌های نتیجه ───
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ResultCard(
                     title = stringResource(R.string.speed_test_download),
@@ -105,18 +115,26 @@ fun SpeedTestScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.weight(1f))
 
+            // ─── دکمه پایین ───
             Button(
                 onClick = {
                     isTesting = true
                     result = null
                     progress = 0f
+                    testingPhase = "در حال دانلود..."
                     scope.launch {
-                        for (i in 1..100) {
+                        for (i in 1..50) {
+                            progress = i / 100f
+                            kotlinx.coroutines.delay(30)
+                        }
+                        testingPhase = "در حال آپلود..."
+                        for (i in 51..100) {
                             progress = i / 100f
                             kotlinx.coroutines.delay(30)
                         }
                         result = SpeedTester.testSpeed()
                         isTesting = false
+                        testingPhase = ""
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -124,21 +142,34 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6C63FF))
             ) {
-                Text(if (isTesting) stringResource(R.string.speed_test_testing) else stringResource(R.string.speed_test_start), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (isTesting) stringResource(R.string.speed_test_testing) else stringResource(R.string.speed_test_start),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ResultCard(title: String, value: Float?, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, modifier: Modifier = Modifier) {
+private fun ResultCard(
+    title: String,
+    value: Float?,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(28.dp))
             Spacer(Modifier.height(8.dp))
             Text(title, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
