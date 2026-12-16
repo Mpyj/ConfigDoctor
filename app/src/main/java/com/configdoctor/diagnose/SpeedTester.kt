@@ -3,7 +3,6 @@ package com.configdoctor.diagnose
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
-import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -15,24 +14,19 @@ data class SpeedResult(
 )
 
 object SpeedTester {
-    // لیست سرورها (اولویت از اول به آخر)
+    // لیست سرورهای دانلود (CDNهای معتبر که معمولاً در ایران باز هستن)
     private val downloadServers = listOf(
-        "https://speed.cloudflare.com/__down?bytes=5000000",
-        "https://testmy.net/dl?size=5000000",
-        "https://proof.ovh.net/files/5Mb.dat"
-    )
-    private val uploadServers = listOf(
-        "https://speed.cloudflare.com/__up",
-        "https://testmy.net/upload"
+        "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css", // ~200KB
+        "https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js", // ~90KB
+        "https://raw.githubusercontent.com/twbs/bootstrap/main/dist/css/bootstrap.min.css" // ~200KB
     )
 
     suspend fun testSpeed(): SpeedResult = withContext(Dispatchers.IO) {
         var downloadMbps: Float? = null
-        var uploadMbps: Float? = null
         var serverUsed: String? = null
         var lastError: String? = null
 
-        // ─── تست دانلود (۵ مگابایت) ───
+        // ─── تست دانلود ───
         for (urlStr in downloadServers) {
             try {
                 val url = URL(urlStr)
@@ -54,10 +48,10 @@ object SpeedTester {
                     val timeMs = System.currentTimeMillis() - start
                     conn.disconnect()
 
-                    if (timeMs > 0) {
+                    if (timeMs > 0 && totalBytes > 0) {
                         downloadMbps = (totalBytes * 8f / 1_000_000f) / (timeMs / 1000f)
                         serverUsed = urlStr
-                        break // موفق شد، از بقیه صرف‌نظر کن
+                        break // موفق شد
                     }
                 } else {
                     conn.disconnect()
@@ -67,44 +61,8 @@ object SpeedTester {
             }
         }
 
-        // ─── تست آپلود (۵ مگابایت) ───
-        for (urlStr in uploadServers) {
-            try {
-                val url = URL(urlStr)
-                val conn = url.openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.doOutput = true
-                conn.connectTimeout = 10000
-                conn.readTimeout = 20000
-                conn.setFixedLengthStreamingMode(5_000_000)
-                conn.setRequestProperty("Content-Type", "application/octet-stream")
-
-                val start = System.currentTimeMillis()
-                val output: OutputStream = conn.outputStream
-                val buffer = ByteArray(8192)
-                var remaining = 5_000_000
-                while (remaining > 0) {
-                    val toWrite = minOf(buffer.size, remaining)
-                    output.write(buffer, 0, toWrite)
-                    remaining -= toWrite
-                }
-                output.flush()
-                output.close()
-
-                if (conn.responseCode in 200..299) {
-                    val timeMs = System.currentTimeMillis() - start
-                    conn.disconnect()
-                    if (timeMs > 0) {
-                        uploadMbps = (5_000_000L * 8f / 1_000_000f) / (timeMs / 1000f)
-                        break
-                    }
-                } else {
-                    conn.disconnect()
-                }
-            } catch (e: Exception) {
-                lastError = e.message
-            }
-        }
+        // ─── آپلود رو فعلاً غیرفعال می‌کنیم (چون سرور مطمئن و باز در ایران کمه) ───
+        val uploadMbps: Float? = null
 
         return@withContext SpeedResult(downloadMbps, uploadMbps, serverUsed, lastError)
     }

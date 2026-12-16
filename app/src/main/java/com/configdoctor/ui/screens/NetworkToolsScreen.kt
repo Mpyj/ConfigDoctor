@@ -195,10 +195,7 @@ fun NetworkToolsScreen(onBack: () -> Unit) {
                 ResultCard(stringResource(R.string.network_tools_resolved_ip), it, Icons.Rounded.Public, Color(0xFF2196F3))
                 Spacer(Modifier.height(8.dp))
             }
-            if (allIps.size > 1) {
-                ResultCard("All IPs", allIps.joinToString(", "), Icons.Rounded.Public, Color(0xFF2196F3))
-                Spacer(Modifier.height(8.dp))
-            }
+            
             pingResult?.let {
                 ResultCard(stringResource(R.string.network_tools_rtt), "$it ms", Icons.Rounded.Speed, Color(0xFF4CAF50))
                 Spacer(Modifier.height(8.dp))

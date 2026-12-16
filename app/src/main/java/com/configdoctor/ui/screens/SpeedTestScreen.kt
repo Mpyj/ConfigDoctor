@@ -95,21 +95,14 @@ fun SpeedTestScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(32.dp))
 
-            // ─── کارت‌های نتیجه ───
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // ─── کارت نتیجه ───
+            if (result != null) {
                 ResultCard(
                     title = stringResource(R.string.speed_test_download),
                     value = result?.downloadMbps,
                     icon = Icons.Rounded.Download,
                     color = Color(0xFF4CAF50),
-                    modifier = Modifier.weight(1f)
-                )
-                ResultCard(
-                    title = stringResource(R.string.speed_test_upload),
-                    value = result?.uploadMbps,
-                    icon = Icons.Rounded.Upload,
-                    color = Color(0xFF2196F3),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
@@ -123,14 +116,9 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                     progress = 0f
                     testingPhase = "در حال دانلود..."
                     scope.launch {
-                        for (i in 1..50) {
+                        for (i in 1..100) {
                             progress = i / 100f
-                            kotlinx.coroutines.delay(30)
-                        }
-                        testingPhase = "در حال آپلود..."
-                        for (i in 51..100) {
-                            progress = i / 100f
-                            kotlinx.coroutines.delay(30)
+                            kotlinx.coroutines.delay(20)
                         }
                         result = SpeedTester.testSpeed()
                         isTesting = false

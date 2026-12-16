@@ -51,7 +51,7 @@ object JsonConfigBuilder {
 
         val proxyOutbound = JSONObject()
         proxyOutbound.put("protocol", config.protocol)
-        proxyOutbound.put("tag", "proxy")
+        proxyOutbound.put("tag", config.remark ?: "proxy")
 
         val settings = JSONObject()
         settings.put("address", config.address)
