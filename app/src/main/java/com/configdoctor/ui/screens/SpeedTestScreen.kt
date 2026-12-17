@@ -107,6 +107,8 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(16.dp))
+                
+                // 🔴 نمایش pingMs
                 result?.pingMs?.let { ping ->
                     ResultCard(
                         title = "پینگ",
