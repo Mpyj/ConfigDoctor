@@ -11,111 +11,139 @@ import kotlin.random.Random
 data class SpeedResult(
     val downloadMbps: Float?,
     val uploadMbps: Float?,
-    val pingMs: Long?,
+    val latencyMs: Long?,
+    val jitterMs: Long?,
     val error: String? = null
 )
 
 object SpeedTester {
-    private const val DOWNLOAD_SIZE = 5_000_000 // 5MB
-    private const val UPLOAD_SIZE = 2_000_000 // 2MB
+    private const val BASE_URL = "https://speed.cloudflare.com"
+    private const val ESTIMATED_SERVER_TIME_MS = 10L // از کد Cloudflare [citation:4]
 
-    // 🔴 کالبک برای گزارش پیشرفت (0.0 تا 1.0)
     suspend fun testSpeed(onProgress: (Float, String) -> Unit = { _, _ -> }): SpeedResult =
         withContext(Dispatchers.IO) {
             var downloadMbps: Float? = null
             var uploadMbps: Float? = null
-            var pingMs: Long? = null
+            var latencyMs: Long? = null
+            var jitterMs: Long? = null
             var error: String? = null
 
             try {
-                // ─── ۱. تست پینگ (۵٪) ───
-                onProgress(0.05f, "تست پینگ...")
-                val pingStart = System.currentTimeMillis()
-                val pingConn = URL("https://www.google.com/generate_204").openConnection() as HttpURLConnection
-                pingConn.connectTimeout = 5000
-                pingConn.readTimeout = 5000
-                pingConn.requestMethod = "GET"
-                if (pingConn.responseCode in 200..399) {
-                    pingMs = System.currentTimeMillis() - pingStart
-                }
-                pingConn.disconnect()
-
-                // ─── ۲. تست دانلود (۵MB) — ۵٪ تا ۶۰٪ ───
-                onProgress(0.1f, "تست دانلود...")
-                val downloadUrl = URL("https://proof.ovh.net/files/5Mb.dat")
-                val dlConn = downloadUrl.openConnection() as HttpURLConnection
-                dlConn.connectTimeout = 10000
-                dlConn.readTimeout = 30000
-                dlConn.requestMethod = "GET"
-                dlConn.setRequestProperty("Cache-Control", "no-cache")
-
-                if (dlConn.responseCode == 200) {
+                // ─── ۱. تست تأخیر (Latency) — ۱۰٪ ───
+                onProgress(0.05f, "تست تأخیر...")
+                val latencyPoints = mutableListOf<Long>()
+                repeat(5) {
                     val start = System.currentTimeMillis()
-                    val input = BufferedInputStream(dlConn.inputStream)
-                    val buffer = ByteArray(8192)
-                    var totalBytes = 0L
-                    var bytesRead: Int
-                    val totalSize = dlConn.contentLengthLong.takeIf { it > 0 } ?: DOWNLOAD_SIZE.toLong()
-
-                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                        totalBytes += bytesRead
-                        val progress = 0.1f + (totalBytes.toFloat() / totalSize) * 0.5f
-                        onProgress(progress.coerceIn(0.1f, 0.6f), "دانلود: ${"%.1f".format(totalBytes * 100f / totalSize)}%")
+                    val conn = URL("$BASE_URL/__down?bytes=0").openConnection() as HttpURLConnection
+                    conn.connectTimeout = 10000
+                    conn.readTimeout = 10000
+                    conn.requestMethod = "GET"
+                    if (conn.responseCode in 200..399) {
+                        // 🔴 کم کردن زمان پردازش سرور (مثل Cloudflare)
+                        val serverTime = conn.getHeaderField("Server-Timing")
+                            ?.let { parseServerTiming(it) } ?: ESTIMATED_SERVER_TIME_MS
+                        val rtt = System.currentTimeMillis() - start - serverTime
+                        latencyPoints.add(rtt.coerceAtLeast(1))
                     }
-                    input.close()
-                    val timeMs = System.currentTimeMillis() - start
-                    dlConn.disconnect()
+                    conn.disconnect()
+                }
+                latencyMs = latencyPoints.sorted().getOrNull(latencyPoints.size / 2)
+                jitterMs = if (latencyPoints.size >= 2) {
+                    latencyPoints.zipWithNext { a, b -> kotlin.math.abs(a - b) }.average().toLong()
+                } else null
 
-                    if (timeMs > 0) {
-                        downloadMbps = (totalBytes * 8f / 1_000_000f) / (timeMs / 1000f)
+                // ─── ۲. تست دانلود (Ramp-up) — ۱۰٪ تا ۶۰٪ ───
+                onProgress(0.1f, "تست دانلود...")
+                val downloadSizes = listOf(1_000_000, 5_000_000, 10_000_000) // Ramp-up
+                val downloadPoints = mutableListOf<Pair<Long, Long>>() // (bytes, timeMs)
+
+                for ((idx, size) in downloadSizes.withIndex()) {
+                    val conn = URL("$BASE_URL/__down?bytes=$size").openConnection() as HttpURLConnection
+                    conn.connectTimeout = 15000
+                    conn.readTimeout = 30000
+                    conn.requestMethod = "GET"
+                    conn.setRequestProperty("Accept-Encoding", "identity") // جلوگیری از gzip [citation:9]
+                    conn.setRequestProperty("Cache-Control", "no-cache")
+
+                    if (conn.responseCode == 200) {
+                        val start = System.currentTimeMillis()
+                        val input = BufferedInputStream(conn.inputStream)
+                        val buffer = ByteArray(8192)
+                        var totalBytes = 0L
+                        var bytesRead: Int
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            totalBytes += bytesRead
+                            val progress = 0.1f + (idx.toFloat() / downloadSizes.size) * 0.5f
+                            onProgress(progress.coerceIn(0.1f, 0.6f), "دانلود ${size / 1_000_000}MB...")
+                        }
+                        input.close()
+                        val timeMs = System.currentTimeMillis() - start
+                        conn.disconnect()
+
+                        if (timeMs > 10) { // min-duration filter [citation:4]
+                            downloadPoints.add(totalBytes to timeMs)
+                        }
+                    } else {
+                        conn.disconnect()
                     }
-                } else {
-                    dlConn.disconnect()
                 }
 
-                // ─── ۳. تست آپلود (۲MB) — ۶۰٪ تا ۹۵٪ ───
+                // محاسبه p90 (مثل Cloudflare) [citation:4]
+                if (downloadPoints.isNotEmpty()) {
+                    val bpsPoints = downloadPoints.map { (bytes, time) ->
+                        (bytes * 8f / 1_000_000f) / (time / 1000f)
+                    }.sorted()
+                    val p90Index = (bpsPoints.size * 0.9).toInt().coerceIn(0, bpsPoints.size - 1)
+                    downloadMbps = bpsPoints[p90Index]
+                }
+
+                // ─── ۳. تست آپلود — ۶۰٪ تا ۹۵٪ ───
                 onProgress(0.6f, "تست آپلود...")
-                val uploadUrl = URL("https://speed.cloudflare.com/__up")
-                val ulConn = uploadUrl.openConnection() as HttpURLConnection
+                val uploadSize = 2_000_000
+                val ulConn = URL("$BASE_URL/__up").openConnection() as HttpURLConnection
                 ulConn.requestMethod = "POST"
                 ulConn.doOutput = true
-                ulConn.connectTimeout = 10000
+                ulConn.connectTimeout = 15000
                 ulConn.readTimeout = 30000
-                ulConn.setFixedLengthStreamingMode(UPLOAD_SIZE)
+                ulConn.setFixedLengthStreamingMode(uploadSize)
                 ulConn.setRequestProperty("Content-Type", "application/octet-stream")
-                ulConn.setRequestProperty("Cache-Control", "no-cache")
+                ulConn.setRequestProperty("Accept-Encoding", "identity")
 
                 val uploadStart = System.currentTimeMillis()
                 val output: OutputStream = ulConn.outputStream
                 val buffer = ByteArray(8192)
                 var sent = 0
-                while (sent < UPLOAD_SIZE) {
-                    // 🔴 داده‌های تصادفی (غیرقابل فشرده‌سازی)
-                    val chunkSize = minOf(buffer.size, UPLOAD_SIZE - sent)
+                while (sent < uploadSize) {
+                    val chunkSize = minOf(buffer.size, uploadSize - sent)
                     Random.nextBytes(buffer)
                     output.write(buffer, 0, chunkSize)
                     sent += chunkSize
-                    val progress = 0.6f + (sent.toFloat() / UPLOAD_SIZE) * 0.35f
-                    onProgress(progress.coerceIn(0.6f, 0.95f), "آپلود: ${"%.1f".format(sent * 100f / UPLOAD_SIZE)}%")
+                    val progress = 0.6f + (sent.toFloat() / uploadSize) * 0.35f
+                    onProgress(progress.coerceIn(0.6f, 0.95f), "آپلود...")
                 }
                 output.flush()
                 output.close()
 
                 if (ulConn.responseCode in 200..299) {
                     val timeMs = System.currentTimeMillis() - uploadStart
-                    if (timeMs > 0) {
-                        uploadMbps = (UPLOAD_SIZE * 8f / 1_000_000f) / (timeMs / 1000f)
+                    if (timeMs > 10) {
+                        uploadMbps = (uploadSize * 8f / 1_000_000f) / (timeMs / 1000f)
                     }
                 }
                 ulConn.disconnect()
 
-                // ─── ۴. پایان (۱۰۰٪) ───
                 onProgress(1.0f, "تمام شد")
             } catch (e: Exception) {
                 error = e.message
                 onProgress(1.0f, "خطا")
             }
 
-            return@withContext SpeedResult(downloadMbps, uploadMbps, pingMs, error)
+            return@withContext SpeedResult(downloadMbps, uploadMbps, latencyMs, jitterMs, error)
         }
+
+    private fun parseServerTiming(header: String): Long {
+        // نمونە: "cfRequestDuration;dur=12"
+        val match = Regex("cfRequestDuration;dur=(\\d+)").find(header)
+        return match?.groupValues?.get(1)?.toLongOrNull() ?: ESTIMATED_SERVER_TIME_MS
+    }
 }
