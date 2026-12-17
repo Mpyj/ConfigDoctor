@@ -50,7 +50,6 @@ fun SpeedTestScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(padding).padding(24.dp).fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // دکمه تست گرد
             Box(
                 modifier = Modifier
                     .size(160.dp)
@@ -107,8 +106,6 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                
-                // 🔴 نمایش pingMs
                 result?.pingMs?.let { ping ->
                     ResultCard(
                         title = "پینگ",
