@@ -270,7 +270,38 @@ object Diagnostician {
             return@withContext null
         }
     }
+                        // 🔴 مرحله ۵.۵: تست Fragment (فقط اگه کانفیگ هنوز کار نمی‌کنه)
+            onProgress("مرحله ۵.۵: تست Fragment...")
+            val currentDelayTest = XrayRealDelayTester.test(context, currentConfig, timeoutMs = 5000)
+            if (!currentDelayTest.ok) {
+                val fragmentConfigs = listOf(
+                    currentConfig.copy(
+                        fragmentPackets = "tlshello",
+                        fragmentLength = "10-40",
+                        fragmentInterval = "10-20"
+                    ),
+                    currentConfig.copy(
+                        fragmentPackets = "1-3",
+                        fragmentLength = "100-200",
+                        fragmentInterval = "10-20"
+                    ),
+                    currentConfig.copy(
+                        fragmentPackets = "tlshello",
+                        fragmentLength = "0-104",
+                        fragmentInterval = "0"
+                    )
+                )
 
+                for ((index, fragConfig) in fragmentConfigs.withIndex()) {
+                    onProgress("تست Fragment ${index + 1} از ${fragmentConfigs.size}...")
+                    val fragResult = XrayRealDelayTester.test(context, fragConfig, timeoutMs = 7000)
+                    if (fragResult.ok && fragResult.delayMs != null) {
+                        onProgress("✅ Fragment ${index + 1} کار کرد! تأخیر: ${fragResult.delayMs}ms")
+                        currentConfig = fragConfig
+                        break
+                    }
+                }
+            }
     suspend fun diagnoseBatch(context: Context, links: List<String>, onProgress: (String, Float) -> Unit = { _, _ -> }): List<Pair<String, DiagnosisResult?>> = withContext(Dispatchers.IO) {
         val total = links.size
         if (total == 0) return@withContext emptyList()

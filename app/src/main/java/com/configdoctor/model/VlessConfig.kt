@@ -19,5 +19,9 @@ data class VlessConfig(
     val alpn: String? = null,
     val cs: String? = null,
     val remark: String? = null,
-    val method: String? = null
+    val method: String? = null,
+    // 🔴 فقط این سه فیلد اضافه شد
+    val fragmentPackets: String? = null,
+    val fragmentLength: String? = null,
+    val fragmentInterval: String? = null
 )
