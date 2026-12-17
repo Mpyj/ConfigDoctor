@@ -143,7 +143,7 @@ object Diagnostician {
         }
     }
 
-    suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
+        suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
             
@@ -260,17 +260,7 @@ object Diagnostician {
                 onProgress("⚠️ سرعت آپلود پایین یا خطا: ${uploadTest.error ?: "throttled"}")
             }
 
-            onProgress("مرحله نهایی: تست MTU...")
-            val mtu = MtuTester.test(currentConfig.address, currentConfig.port)
-            if (mtu != null) onProgress("MTU بهینه: $mtu")
-
-            return@withContext currentConfig
-        } catch (e: Exception) {
-            onProgress("خطا در حین ترمیم: ${e.message}")
-            return@withContext null
-        }
-    }
-                        // 🔴 مرحله ۵.۵: تست Fragment (فقط اگه کانفیگ هنوز کار نمی‌کنه)
+            // 🔴 مرحله ۵.۵: تست Fragment (فقط اگه کانفیگ هنوز کار نمی‌کنه) — اینجا داخل تابع هست
             onProgress("مرحله ۵.۵: تست Fragment...")
             val currentDelayTest = XrayRealDelayTester.test(context, currentConfig, timeoutMs = 5000)
             if (!currentDelayTest.ok) {
@@ -302,6 +292,17 @@ object Diagnostician {
                     }
                 }
             }
+
+            onProgress("مرحله نهایی: تست MTU...")
+            val mtu = MtuTester.test(currentConfig.address, currentConfig.port)
+            if (mtu != null) onProgress("MTU بهینه: $mtu")
+
+            return@withContext currentConfig
+        } catch (e: Exception) {
+            onProgress("خطا در حین ترمیم: ${e.message}")
+            return@withContext null
+        }
+    }
     suspend fun diagnoseBatch(context: Context, links: List<String>, onProgress: (String, Float) -> Unit = { _, _ -> }): List<Pair<String, DiagnosisResult?>> = withContext(Dispatchers.IO) {
         val total = links.size
         if (total == 0) return@withContext emptyList()
