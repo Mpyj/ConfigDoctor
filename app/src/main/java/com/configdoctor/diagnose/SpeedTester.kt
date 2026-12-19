@@ -17,7 +17,7 @@ data class SpeedResult(
 
 object SpeedTester {
     private const val DOWNLOAD_SIZE = 5_000_000
-    private const val UPLOAD_SIZE = 5_000_000
+    private const val UPLOAD_SIZE = 2_000_000 // 2MB
 
     suspend fun testSpeed(onProgress: (Float, String) -> Unit = { _, _ -> }): SpeedResult =
         withContext(Dispatchers.IO) {
@@ -72,9 +72,9 @@ object SpeedTester {
                     dlConn.disconnect()
                 }
 
-                // ─── آپلود (۵MB با داده‌های تصادفی) ───
+                // ─── آپلود (۲MB به Cloudflare) ───
                 onProgress(0.6f, "تست آپلود...")
-                val uploadUrl = URL("https://httpbin.org/post")
+                val uploadUrl = URL("https://speed.cloudflare.com/__up")
                 val ulConn = uploadUrl.openConnection() as HttpURLConnection
                 ulConn.requestMethod = "POST"
                 ulConn.doOutput = true
@@ -82,6 +82,7 @@ object SpeedTester {
                 ulConn.readTimeout = 30000
                 ulConn.setFixedLengthStreamingMode(UPLOAD_SIZE)
                 ulConn.setRequestProperty("Content-Type", "application/octet-stream")
+                ulConn.setRequestProperty("Cache-Control", "no-cache")
 
                 val uploadStart = System.currentTimeMillis()
                 val output: OutputStream = ulConn.outputStream
@@ -103,6 +104,8 @@ object SpeedTester {
                     if (timeMs > 0) {
                         uploadMbps = (UPLOAD_SIZE * 8f / 1_000_000f) / (timeMs / 1000f)
                     }
+                } else {
+                    error = "Upload HTTP ${ulConn.responseCode}"
                 }
                 ulConn.disconnect()
 

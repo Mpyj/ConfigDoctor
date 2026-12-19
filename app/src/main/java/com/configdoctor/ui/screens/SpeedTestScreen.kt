@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.configdoctor.R
@@ -50,6 +51,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(padding).padding(24.dp).fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // دکمه تست گرد
             Box(
                 modifier = Modifier
                     .size(160.dp)
@@ -106,6 +108,8 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(16.dp))
+                
+                // نمایش پینگ
                 result?.pingMs?.let { ping ->
                     ResultCard(
                         title = "پینگ",
@@ -114,6 +118,17 @@ fun SpeedTestScreen(onBack: () -> Unit) {
                         color = Color(0xFFFF9800),
                         modifier = Modifier.fillMaxWidth(),
                         unit = "ms"
+                    )
+                }
+                
+                // 🔴 نمایش خطا (اگه بود)
+                result?.error?.let { err ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "خطا: $err",
+                        fontSize = 12.sp,
+                        color = Color(0xFFF44336),
+                        textAlign = TextAlign.Center
                     )
                 }
             }
