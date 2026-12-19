@@ -68,8 +68,6 @@ object Diagnostician {
             val realDelay = XrayRealDelayTester.test(context, config)
             val packetLoss = if (realDelay.ok) PacketLossTester.test(config.address, config.port, count = 5, intervalMs = 150, timeoutMs = 1500) else null
             val mtu = MtuTester.test(config.address, config.port)
-
-            // 🔴 تست آپلود واقعی
             val uploadTest = if (realDelay.ok) RealUploadTester.test() else null
 
             var needsFragment = false
@@ -143,7 +141,7 @@ object Diagnostician {
         }
     }
 
-            suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
+    suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
             
@@ -156,7 +154,7 @@ object Diagnostician {
                 val initialFmTest = XrayRealDelayTester.test(context, currentConfig, timeoutMs = 5000)
                 if (initialFmTest.ok && initialFmTest.delayMs != null) {
                     onProgress("✅ FinalMask فعلی کار کرد! نیازی به ترمیم نیست.")
-                    return@withContext currentConfig
+                    return@withContext config // ← rawLink اصلی رو برگردون
                 } else {
                     onProgress("⚠️ FinalMask فعلی جواب نداد. ادامه ترمیم...")
                 }
@@ -164,8 +162,6 @@ object Diagnostician {
 
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
-
-            // ... (بقیه مراحل ترمیم مثل قبل)
 
             onProgress("مرحله ۱: تست پورت‌های جایگزین...")
             val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
@@ -274,7 +270,7 @@ object Diagnostician {
                 onProgress("⚠️ سرعت آپلود پایین یا خطا: ${uploadTest.error ?: "throttled"}")
             }
 
-                        // 🔴 مرحله ۵.۵: تست FinalMask (PattNG + پیشنهادی)
+            // 🔴 مرحله ۵.۵: تست FinalMask (PattNG + پیشنهادی) — با تست واقعی
             onProgress("مرحله ۵.۵: تست FinalMask...")
 
             val finalMaskConfigs = listOf(
@@ -329,6 +325,7 @@ object Diagnostician {
             return@withContext null
         }
     }
+
     suspend fun diagnoseBatch(context: Context, links: List<String>, onProgress: (String, Float) -> Unit = { _, _ -> }): List<Pair<String, DiagnosisResult?>> = withContext(Dispatchers.IO) {
         val total = links.size
         if (total == 0) return@withContext emptyList()
