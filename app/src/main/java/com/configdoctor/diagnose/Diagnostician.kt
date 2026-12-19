@@ -143,15 +143,29 @@ object Diagnostician {
         }
     }
 
-        suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
+            suspend fun healConfig(context: Context, config: VlessConfig, mode: HealMode = HealMode.DEEP, onProgress: (String) -> Unit = {}): VlessConfig? = withContext(Dispatchers.IO) {
         try {
             var currentConfig = if (config.port <= 0) config.copy(port = 443) else config
             
             if (currentConfig.alpn.isNullOrBlank()) currentConfig = currentConfig.copy(alpn = null)
             if (currentConfig.fingerprint.isNullOrBlank() || currentConfig.fingerprint == "unsafe") currentConfig = currentConfig.copy(fingerprint = "chrome")
 
+            // 🔴 چک کردن FinalMask اولیه: اگه کانفیگ از قبل fm داره، اول با همون تست کن
+            if (!currentConfig.fm.isNullOrBlank()) {
+                onProgress("کانفیگ از قبل FinalMask دارد. تست با FinalMask فعلی...")
+                val initialFmTest = XrayRealDelayTester.test(context, currentConfig, timeoutMs = 5000)
+                if (initialFmTest.ok && initialFmTest.delayMs != null) {
+                    onProgress("✅ FinalMask فعلی کار کرد! نیازی به ترمیم نیست.")
+                    return@withContext currentConfig
+                } else {
+                    onProgress("⚠️ FinalMask فعلی جواب نداد. ادامه ترمیم...")
+                }
+            }
+
             onProgress("تشخیص نوع سرور...")
             val (serverType, _) = ServerTypeDetector.detect(currentConfig.address)
+
+            // ... (بقیه مراحل ترمیم مثل قبل)
 
             onProgress("مرحله ۱: تست پورت‌های جایگزین...")
             val bestPort = PortScanner.findBestPort(currentConfig.address, currentConfig.port)
@@ -260,39 +274,49 @@ object Diagnostician {
                 onProgress("⚠️ سرعت آپلود پایین یا خطا: ${uploadTest.error ?: "throttled"}")
             }
 
-            // 🔴 مرحله ۵.۵: تست Fragment (همیشه اجرا بشه)
-            onProgress("مرحله ۵.۵: تست Fragment...")
-            val fragmentConfigs = listOf(
-                currentConfig.copy(
-                    fragmentPackets = "tlshello",
-                    fragmentLength = "10-40",
-                    fragmentInterval = "10-20"
-                ),
-            currentConfig.copy(
-                fragmentPackets = "1-3",
-                fragmentLength = "100-200",
-                fragmentInterval = "10-20"
-            ),
-            currentConfig.copy(
-                fragmentPackets = "tlshello",
-                fragmentLength = "0-104",
-                fragmentInterval = "0"
-            )
-        )
+                        // 🔴 مرحله ۵.۵: تست FinalMask (PattNG + پیشنهادی)
+            onProgress("مرحله ۵.۵: تست FinalMask...")
 
-            var fragmentApplied = false
-            for ((index, fragConfig) in fragmentConfigs.withIndex()) {
-                onProgress("تست Fragment ${index + 1} از ${fragmentConfigs.size}...")
-                val fragResult = XrayRealDelayTester.test(context, fragConfig, timeoutMs = 7000)
-                if (fragResult.ok && fragResult.delayMs != null) {
-                    onProgress("✅ Fragment ${index + 1} کار کرد! تأخیر: ${fragResult.delayMs}ms")
-                    currentConfig = fragConfig
-                    fragmentApplied = true
+            val finalMaskConfigs = listOf(
+                // ۱. PattNG: tlshello 0 len
+                currentConfig.copy(
+                    fm = """{"tcp":[{"type":"fragment","settings":{"packets":"tlshello","lengths":["0","104","1"],"delays":["0"],"maxSplit":"0"}},{"type":"fragment","settings":{"packets":"1-1","lengths":["114","1"],"delays":["1"],"maxSplit":"11"}}]}"""
+                ),
+                // ۲. PattNG: tlshello 6-98
+                currentConfig.copy(
+                    fm = """{"tcp":[{"type":"fragment","settings":{"packets":"tlshello","lengths":["6","98","1"],"delays":["0"],"maxSplit":"0"}},{"type":"fragment","settings":{"packets":"1-1","lengths":["114","1"],"delays":["1"],"maxSplit":"11"}}]}"""
+                ),
+                // ۳. PattNG: udp noise
+                currentConfig.copy(
+                    fm = """{"udp":[{"type":"noise","settings":{"reset":"28","noise":[{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"},{"rand":"1200-1230","delay":"10"}]}}]}"""
+                ),
+                // ۴. PattNG: merge
+                currentConfig.copy(
+                    fm = """{"tcp":[{"type":"merge","settings":{"times":100,"delayMs":30,"maxBytes":16384}}]}"""
+                ),
+                // ۵. پیشنهادی: tlshello 10-40
+                currentConfig.copy(
+                    fm = """{"tcp":[{"type":"fragment","settings":{"packets":"tlshello","lengths":["10","40"],"delays":["10","20"],"maxSplit":"0"}}]}"""
+                ),
+                // ۶. پیشنهادی: 1-3 100-200
+                currentConfig.copy(
+                    fm = """{"tcp":[{"type":"fragment","settings":{"packets":"1-3","lengths":["100","200"],"delays":["10","20"],"maxSplit":"0"}}]}"""
+                )
+            )
+
+            var fmApplied = false
+            for ((index, fmConfig) in finalMaskConfigs.withIndex()) {
+                onProgress("تست FinalMask ${index + 1} از ${finalMaskConfigs.size}...")
+                val fmResult = XrayRealDelayTester.test(context, fmConfig, timeoutMs = 7000)
+                if (fmResult.ok && fmResult.delayMs != null) {
+                    onProgress("✅ FinalMask ${index + 1} کار کرد! تأخیر: ${fmResult.delayMs}ms")
+                    currentConfig = fmConfig
+                    fmApplied = true
                     break
                 }
             }
-            if (!fragmentApplied) {
-                onProgress("⚠️ هیچ Fragmentی جواب نداد. ادامه با تنظیمات فعلی...")
+            if (!fmApplied) {
+                onProgress("⚠️ هیچ FinalMaskی جواب نداد. ادامه با تنظیمات فعلی...")
             }
 
             onProgress("مرحله نهایی: تست MTU...")

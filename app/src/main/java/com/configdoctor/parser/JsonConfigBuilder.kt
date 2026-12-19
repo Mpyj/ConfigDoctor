@@ -1,7 +1,6 @@
 package com.configdoctor.parser
 
 import com.configdoctor.model.VlessConfig
-import org.json.JSONArray
 import org.json.JSONObject
 
 object JsonConfigBuilder {
@@ -11,13 +10,13 @@ object JsonConfigBuilder {
         // ─── DNS (ساده) ───
         val dns = JSONObject()
         dns.put("tag", "dns-module")
-        val dnsServers = JSONArray()
+        val dnsServers = org.json.JSONArray()
         dnsServers.put("https://8.8.8.8/dns-query")
         dns.put("servers", dnsServers)
         root.put("dns", dns)
 
         // ─── Inbounds ───
-        val inbounds = JSONArray()
+        val inbounds = org.json.JSONArray()
 
         val socksInbound = JSONObject()
         socksInbound.put("listen", "127.0.0.1")
@@ -47,7 +46,7 @@ object JsonConfigBuilder {
         root.put("log", log)
 
         // ─── Outbounds ───
-        val outbounds = JSONArray()
+        val outbounds = org.json.JSONArray()
 
         val proxyOutbound = JSONObject()
         proxyOutbound.put("protocol", config.protocol)
@@ -85,6 +84,16 @@ object JsonConfigBuilder {
             config.host?.let { grpcSettings.put("authority", it) }
             config.path?.let { grpcSettings.put("serviceName", it) }
             streamSettings.put("grpcSettings", grpcSettings)
+        }
+
+        // 🔴 اضافه کردن FinalMask (fm) به streamSettings
+        if (!config.fm.isNullOrBlank()) {
+            try {
+                val fmJson = JSONObject(config.fm)
+                streamSettings.put("fm", fmJson)
+            } catch (e: Exception) {
+                // اگه JSON نامعتبر بود، نادیده بگیر
+            }
         }
 
         proxyOutbound.put("streamSettings", streamSettings)
@@ -128,25 +137,25 @@ object JsonConfigBuilder {
         // ─── Routing ───
         val routing = JSONObject()
         routing.put("domainStrategy", "AsIs")
-        val rules = JSONArray()
+        val rules = org.json.JSONArray()
 
         val dnsRule = JSONObject()
         dnsRule.put("type", "field")
-        dnsRule.put("inboundTag", JSONArray().put("tun"))
+        dnsRule.put("inboundTag", org.json.JSONArray().put("tun"))
         dnsRule.put("outboundTag", "dns-out")
         dnsRule.put("port", "53")
         rules.put(dnsRule)
 
         val dnsRule2 = JSONObject()
         dnsRule2.put("type", "field")
-        dnsRule2.put("inboundTag", JSONArray().put("socks"))
+        dnsRule2.put("inboundTag", org.json.JSONArray().put("socks"))
         dnsRule2.put("outboundTag", "dns-out")
         dnsRule2.put("port", "53")
         rules.put(dnsRule2)
 
         val privateRule = JSONObject()
         privateRule.put("type", "field")
-        privateRule.put("ip", JSONArray().put("geoip:private"))
+        privateRule.put("ip", org.json.JSONArray().put("geoip:private"))
         privateRule.put("outboundTag", "direct")
         rules.put(privateRule)
 

@@ -34,11 +34,7 @@ object VlessParser : ConfigParser {
                 fm = getParam("fm"),
                 alpn = getParam("alpn"),
                 cs = getParam("cs"),
-                remark = uri.fragment,
-                // 🔴 فقط این سه فیلد اضافه شد
-                fragmentPackets = getParam("fragmentPackets"),
-                fragmentLength = getParam("fragmentLength"),
-                fragmentInterval = getParam("fragmentInterval")
+                remark = uri.fragment
             )
             Result.success(config)
         } catch (e: Exception) {
@@ -69,11 +65,6 @@ object VlessParser : ConfigParser {
         
         if (!config.alpn.isNullOrBlank()) params.add("alpn=${Uri.encode(config.alpn)}")
         if (!config.cs.isNullOrBlank()) params.add("cs=${Uri.encode(config.cs)}")
-        
-        // 🔴 فقط این سه خط اضافه شد
-        config.fragmentPackets?.let { params.add("fragmentPackets=${Uri.encode(it)}") }
-        config.fragmentLength?.let { params.add("fragmentLength=${Uri.encode(it)}") }
-        config.fragmentInterval?.let { params.add("fragmentInterval=${Uri.encode(it)}") }
 
         if (params.isNotEmpty()) {
             sb.append("?").append(params.joinToString("&"))
