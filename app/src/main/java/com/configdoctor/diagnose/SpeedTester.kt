@@ -11,13 +11,13 @@ import kotlin.random.Random
 data class SpeedResult(
     val downloadMbps: Float?,
     val uploadMbps: Float?,
-    val pingMs: Long? = null, // ← اضافه شد
+    val pingMs: Long? = null,
     val error: String? = null
 )
 
 object SpeedTester {
     private const val DOWNLOAD_SIZE = 5_000_000
-    private const val UPLOAD_SIZE = 2_000_000
+    private const val UPLOAD_SIZE = 5_000_000
 
     suspend fun testSpeed(onProgress: (Float, String) -> Unit = { _, _ -> }): SpeedResult =
         withContext(Dispatchers.IO) {
@@ -27,9 +27,10 @@ object SpeedTester {
             var error: String? = null
 
             try {
+                // ─── پینگ ───
                 onProgress(0.05f, "تست پینگ...")
                 val pingStart = System.currentTimeMillis()
-                val pingConn = URL("https://speed.cloudflare.com/__down?bytes=0").openConnection() as HttpURLConnection
+                val pingConn = URL("https://www.google.com/generate_204").openConnection() as HttpURLConnection
                 pingConn.connectTimeout = 10000
                 pingConn.readTimeout = 10000
                 pingConn.requestMethod = "GET"
@@ -38,6 +39,7 @@ object SpeedTester {
                 }
                 pingConn.disconnect()
 
+                // ─── دانلود ───
                 onProgress(0.1f, "تست دانلود...")
                 val downloadUrl = URL("https://speed.cloudflare.com/__down?bytes=$DOWNLOAD_SIZE")
                 val dlConn = downloadUrl.openConnection() as HttpURLConnection
@@ -70,8 +72,9 @@ object SpeedTester {
                     dlConn.disconnect()
                 }
 
+                // ─── آپلود (۵MB با داده‌های تصادفی) ───
                 onProgress(0.6f, "تست آپلود...")
-                val uploadUrl = URL("https://speed.cloudflare.com/__up")
+                val uploadUrl = URL("https://httpbin.org/post")
                 val ulConn = uploadUrl.openConnection() as HttpURLConnection
                 ulConn.requestMethod = "POST"
                 ulConn.doOutput = true
